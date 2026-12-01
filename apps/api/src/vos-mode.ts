@@ -6,6 +6,7 @@ const VOS_DISABLED_API_PATHS = [
   /^\/api\/v1\/memos\/[^/]+\/(?:share|notebook-sites|form)(?:\/|$)/,
   /^\/api\/v1\/notebook-shares(?:\/|$)/,
   /^\/api\/v1\/notebooks\/[^/]+\/share(?:\/|$)/,
+  /^\/api\/v1\/publish-images(?:\/|$)/,
 ] as const;
 
 export const isVosMode = (env: Pick<Bindings, "EDGE_EVER_VOS_MODE">) =>

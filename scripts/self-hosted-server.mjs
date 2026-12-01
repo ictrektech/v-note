@@ -1,3 +1,5 @@
+import { runOnlineTableMigration } from "../apps/api/src/table-storage-migration.ts";
+import { readSharedMemoMarkdown } from "../apps/api/src/table-memo-storage.ts";
 import { Database } from "bun:sqlite";
 import { mkdir, readdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -12,6 +14,7 @@ import { nodePublicFetch } from "../apps/api/src/node-public-network.ts";
 import { createSelfHostedStorageAdapter } from "../apps/api/src/self-hosted-storage-adapter.ts";
 import { isVosDisabledPagePath, isVosMode } from "../apps/api/src/vos-mode.ts";
 import { resolveSelfHostedConfig } from "./self-hosted-config.mjs";
+import { createSelfHostedPosterRenderEvents } from "./self-hosted-poster-render-events.mjs";
 import { ensureSelfHostedCredentialSecrets, loadSelfHostedEnvironment } from "./self-hosted-secrets.mjs";
 import { maintainHybragDelegations } from "../apps/api/src/hybrag-delegation.ts";
 import { maintainDocumentImports } from "../apps/api/src/document-imports.ts";
@@ -124,6 +127,7 @@ const executionContext = {
   waitUntil: (promise) => Promise.resolve(promise).catch((error) => console.error("[self-hosted] background task failed", error)),
   passThroughOnException: () => undefined,
 };
+const posterRenderEvents = createSelfHostedPosterRenderEvents(storage.db);
 
 const serve = (port, gateway = false) => Bun.serve({
   hostname: config.hostname,
@@ -131,7 +135,8 @@ const serve = (port, gateway = false) => Bun.serve({
   // Model providers may take longer than Bun's 10-second default to emit the
   // first streaming token. Keep the connection alive within Bun's supported range.
   idleTimeout: config.idleTimeout,
-  async fetch(request) {
+  websocket: posterRenderEvents.websocket,
+  async fetch(request, server) {
     const pathname = new URL(request.url).pathname;
     if (vosMode && isVosDisabledPagePath(pathname)) {
       return new Response("Not Found", { status: 404 });
@@ -141,7 +146,7 @@ const serve = (port, gateway = false) => Bun.serve({
       return renderNotebookSitePage(request, storage.db, loadAppShell);
     }
     if (isPublicMemoSharePagePath(pathname)) {
-      const page = await renderPublicMemoSharePage(request, storage.db, loadAppShell);
+      const page = await renderPublicMemoSharePage(request, storage.db, loadAppShell, readSharedMemoMarkdown);
       if (page) return page;
     }
     if (isEdgeEverAppPath(pathname)) {
@@ -149,7 +154,17 @@ const serve = (port, gateway = false) => Bun.serve({
       // client supplies a forged forwarding header. Only the unpublished
       // gateway listener accepts the TLS indication from the VOS proxy.
       const vosPasswordLoginAllowed = gateway && request.headers.get("x-forwarded-proto") === "https";
-      return fetchEdgeEverApp(request, vosPasswordLoginAllowed ? { ...env, vosPasswordLoginAllowed } : env, executionContext);
+      let upgraded = false;
+      const response = await fetchEdgeEverApp(request, {
+        ...env,
+        ...(vosPasswordLoginAllowed ? { vosPasswordLoginAllowed } : {}),
+        enqueuePosterRender: (input) => posterRenderEvents.enqueue(server, input),
+        connectPosterRenderEvents: (upgradeRequest, workspace) => {
+          upgraded = posterRenderEvents.upgrade(server, upgradeRequest, workspace);
+          return new Response(null, { status: upgraded ? 204 : 400 });
+        },
+      }, executionContext);
+      return upgraded ? undefined : response;
     }
     return serveSelfHostedStatic(request, webDirectory);
   },
@@ -185,21 +200,47 @@ const runDocumentImports = () => {
 const documentImportTimer = vosMode ? setInterval(runDocumentImports, 5000) : undefined;
 runDocumentImports();
 
+let migrationTimer;
+let migrationTick;
+const migrateTables = () => {
+  migrationTick = runOnlineTableMigration(storage.db).then(
+    (state) => { if (!shuttingDown && (state.phase !== "active" || state.backfillPending)) migrationTimer = setTimeout(migrateTables, 1000); },
+    (error) => {
+      console.error("[self-hosted] table migration paused; checkpoint retained", error);
+      if (!shuttingDown) migrationTimer = setTimeout(migrateTables, 60_000);
+    },
+  );
+};
+migrationTimer = setTimeout(migrateTables, 1000);
 const shutdown = async (signal) => {
   if (shuttingDown) return;
   shuttingDown = true;
   if (hybragMaintenanceTimer) clearInterval(hybragMaintenanceTimer);
   if (documentImportTimer) clearInterval(documentImportTimer);
+  clearTimeout(migrationTimer);
   console.log(`[self-hosted] received ${signal}; shutting down`);
 
+  let forceStopTimer;
   try {
-    await Promise.all([server.stop(), gateway?.stop(), hybragMaintenance, documentImports]);
+    const stopped = Promise.all([server.stop(), gateway?.stop()]);
+    posterRenderEvents.close();
+    // Bun can leave a graceful stop pending after upgraded sockets close.
+    // Leave time for in-flight HTTP before forcing shutdown and checkpointing.
+    const forcedStop = new Promise((resolve, reject) => {
+      forceStopTimer = setTimeout(() => {
+        Promise.all([server.stop(true), gateway?.stop(true)]).then(resolve, reject);
+      }, 5_000);
+    });
+    await Promise.race([stopped, forcedStop]);
+    await Promise.all([hybragMaintenance, documentImports, migrationTick]);
     sqlite.exec("PRAGMA wal_checkpoint(TRUNCATE)");
     sqlite.close();
     console.log("[self-hosted] shutdown complete");
   } catch (error) {
     console.error("[self-hosted] shutdown failed", error);
     process.exitCode = 1;
+  } finally {
+    clearTimeout(forceStopTimer);
   }
 };
 

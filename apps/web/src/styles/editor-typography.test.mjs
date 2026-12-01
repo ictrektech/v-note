@@ -177,6 +177,19 @@ describe("editor typography contract", () => {
     }
   });
 
+  test("uses the local semibold face for Japanese system-font editor headings", () => {
+    const globals = readStyle("./globals.css");
+    const headingRules = declarationsForSelector(globals, ".ProseMirror h1");
+    const japaneseHeadingRules = declarationsForSelector(
+      globals,
+      ':where(html:not([data-editor-body-font]) .edgeever-editor[data-editor-theme="default"] .ProseMirror) h1:lang(ja)',
+    );
+
+    expect(headingRules).toMatch(/font-weight\s*:\s*650\s*;/);
+    expect(japaneseHeadingRules).toContain('font-family: "EdgeEver Japanese Heading", var(--edgeever-system-font-family);');
+    expect(globals).toMatch(/@font-face\s*\{[^}]*font-family:\s*"EdgeEver Japanese Heading";[^}]*src:\s*local\("Yu Gothic UI Semibold"\),\s*local\("YuGothicUI-Semibold"\);[^}]*font-weight:\s*600;/);
+  });
+
   test("does not let preset themes override table geometry", () => {
     const geometryPattern =
       /(?<![\w-])(?:padding|min-width|max-width|min-height|max-height|line-height|table-layout|width|height)(?:-[a-z]+)?\s*:/;
@@ -198,6 +211,27 @@ describe("editor typography contract", () => {
       expect(tableRules).not.toMatch(/--mobile-table-column-width\s*:/);
       expect(tableRules).not.toMatch(/\bborder\s*:/);
     }
+  });
+
+  test("shows subtle H1-H6 level indicators only in the editable rich-text canvas and keeps numbered H2 intact", () => {
+    const globals = readStyle("./globals.css");
+    const publicShare = readStyle("../components/PublicSharePage.tsx");
+    const phonePreview = readStyle("../components/EditorPhonePreview.tsx");
+    const printAppearance = readStyle("../lib/note-print-appearance.ts");
+
+    for (const level of [1, 2, 3, 4, 5, 6]) {
+      const selector = level === 2
+        ? '.edgeever-editor[data-editor-theme="default"]:not([data-note-heading-style="numbered"]) .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h2::before'
+        : `.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h${level}::before`;
+      expect(declarationsForSelector(globals, selector)).toContain(`content: "H${level}";`);
+    }
+
+    expect(globals).toContain('content: "H2 · SECTION " counter(note-prose-h2, decimal-leading-zero);');
+    expect(globals).toContain('content: "H2 · SUMMARY";');
+    expect(globals).toContain("@media print");
+    expect(publicShare).not.toContain("edgeever-note-rich-editor");
+    expect(phonePreview).not.toContain("edgeever-note-rich-editor");
+    expect(printAppearance).not.toContain("edgeever-note-rich-editor");
   });
 
 });

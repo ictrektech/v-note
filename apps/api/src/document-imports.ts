@@ -254,7 +254,7 @@ const publish = async (env: Bindings, job: Job, result: ParsedDocument, auth: Re
       title: job.filename.replace(/\.[^.]+$/, ""),
       contentMarkdown: markdown,
     }, { actorType: "user", actorId: job.user_id }, `user:${job.user_id}`,
-    { memoId, statements, personalOwnerId: job.user_id });
+    undefined, { memoId, statements, personalOwnerId: job.user_id });
   } catch (error) {
     const current = await findJob(env, job.id, job.user_id, job.workspace_id);
     if (current?.state !== "completed" && storageKeys.length) await destination.store.delete(storageKeys);

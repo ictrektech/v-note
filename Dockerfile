@@ -13,6 +13,7 @@ COPY apps/mobile/package.json apps/mobile/package.json
 COPY apps/site/package.json apps/site/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY packages/client/package.json packages/client/package.json
+COPY packages/image-host/package.json packages/image-host/package.json
 COPY packages/plugin-api/package.json packages/plugin-api/package.json
 COPY packages/public-network/package.json packages/public-network/package.json
 COPY packages/shared/package.json packages/shared/package.json
@@ -44,7 +45,7 @@ COPY apps/web apps/web
 COPY packages packages
 COPY docs docs
 COPY release-summary.json release-summary.json
-COPY scripts/self-hosted-config.mjs scripts/self-hosted-secrets.mjs scripts/self-hosted-server.mjs scripts/prepare-poster-thumbnails.mjs scripts/prepare-poster-thumbnails.d.mts scripts/
+COPY scripts/self-hosted-config.mjs scripts/self-hosted-secrets.mjs scripts/self-hosted-server.mjs scripts/self-hosted-poster-render-events.mjs scripts/prepare-poster-thumbnails.mjs scripts/prepare-poster-thumbnails.d.mts scripts/
 COPY scripts/self-hosted-static.mjs scripts/precompress-self-hosted-assets.mjs scripts/
 COPY scripts/self-hosted-stage-stable-assets.mjs scripts/
 COPY tests/browser/poster-thumbnail-generator.html tests/browser/poster-thumbnail-generator.ts tests/browser/

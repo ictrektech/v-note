@@ -2,6 +2,7 @@ import { automaticPosterThumbnails } from "./poster-thumbnails.ts";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { resolveDeploymentBuildMetadata } from "@edgeever/shared/deployment-metadata";
+import { POSTER_RENDER_EVENTS_PATH } from "@edgeever/shared/poster-render-events";
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath, URL } from "node:url";
@@ -287,8 +288,13 @@ export default defineConfig({
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },
+  worker: { format: "es" },
   server: {
     proxy: {
+      [POSTER_RENDER_EVENTS_PATH]: {
+        target: "http://127.0.0.1:8787",
+        ws: true,
+      },
       "/api": {
         target: "http://127.0.0.1:8787",
         changeOrigin: true,
@@ -502,6 +508,8 @@ export default defineConfig({
               test: /node_modules[\\/]lucide-react[\\/]/,
               priority: 18,
               entriesAware: true,
+              // Avoid a request per tiny shared icon while keeping optional icons deferred.
+              entriesAwareMergeThreshold: 8 * 1024,
             },
             {
               name: "vendor-radix-slot",

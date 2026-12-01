@@ -194,8 +194,10 @@ describe("VOS app routing", () => {
       "/api/public/shares/token",
       "/api/public/notebook-shares/token",
       "/api/public/forms/token",
+      "/api/public/publish-images/token",
       "/api/v1/memos/memo-1/share",
       "/api/v1/notebooks/nb-1/share",
+      "/api/v1/publish-images",
     ]) {
       const response = await fetchEdgeEverApp(
         new Request(`http://localhost${path}`),

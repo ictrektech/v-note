@@ -1,8 +1,8 @@
 import { DocumentImportControls } from "./DocumentImportControls";
 import { isVosBuild } from "@/lib/vos-mode";
+import { DeferredToolLoading } from "./DeferredToolLoading";
 import { DesktopAttachmentWritebacks } from "./attachments/DesktopAttachmentWritebacks";
 import { useNoteImport } from "@/lib/note-import/use-note-import";
-import { NotebookAppearanceDialog } from "./dialogs/NotebookAppearanceDialog";
 import type { NotebookUpdateInput } from "@edgeever/shared";
 import { startPosterClientRenderer } from "@/lib/poster-client-render";
 import {
@@ -25,15 +25,13 @@ import { useTranslation } from "react-i18next";
 import * as m from "motion/react-m";
 import { MemoListPane, MemoSelectionActionBar } from "./MemoListPane";
 import { MobileBottomNav, MobileNotebookPicker } from "./WorkspaceMobileChrome";
-import { QuickMemoSwitcher } from "./QuickMemoSwitcher";
 import { AppConfirmDialog, MemoDeleteConfirmDialog, NotebookNameDialog } from "./dialogs/ConfirmDialogs";
-import { PluginPanelDialog } from "./plugins/PluginPanelDialog";
 import { shouldDiscardPluginNoteSearchRequest } from "./editor/note-search";
 import { api, ApiRequestError, getConfiguredDesktopApiBaseUrl, getOrCreateClientDeviceId } from "@/lib/api";
 import type { DesktopBackupStatus } from "@edgeever/shared";
 import { useShowDescendantNotesPreference } from "@/lib/descendant-notes-preference";
-import { MarkdownExportMemoryLimitError, type MarkdownExportProgress } from "@/lib/markdown-export";
-import { exportSelectedMemosAsMarkdownZip } from "@/lib/selected-markdown-export";
+import { MarkdownExportMemoryLimitError } from "@/lib/markdown-export-error";
+import type { MarkdownExportProgress } from "@/lib/markdown-export";
 import { createPluginScheduleAdapter } from "@/lib/plugins/plugin-schedule-adapter";
 import { createPluginCatalogAdapter } from "@/lib/plugins/plugin-catalog-sync";
 import {
@@ -52,7 +50,7 @@ import {
 } from "@/lib/mobile-editor";
 import { cn } from "@/lib/utils";
 import { isBrowserOffline, isBrowserOnline } from "@/lib/network-status";
-import { createDefaultDiagramDocument, createDefaultInfographicDocument, hasPosterDocumentMarker, posterFallbackMarkdown, serializePosterDocument, createDefaultTableDocument, diagramFallbackMarkdown, getNotebookScopeIds, hasTableDocumentMarker, infographicFallbackMarkdown, markdownToDoc, parseDiagramDocument, parseInfographicDocument, parseTableDocument, serializeDiagramDocument, serializeInfographicDocument, serializeTableDocument, tableFallbackMarkdown, type NoteCreateKind, type Notebook, type AuthUser, type MemoSummary, type MemoDetail, type MemoTemplate as SavedMemoTemplate, getMemoDisplayTitle } from "@edgeever/shared";
+import { createDefaultDiagramDocument, createDefaultInfographicDocument, getBrowserTimeZone, hasPosterDocumentMarker, posterFallbackMarkdown, serializePosterDocument, createDefaultTableDocument, diagramFallbackMarkdown, getNotebookDescendantIds, getNotebookScopeIds, hasTableDocumentMarker, infographicFallbackMarkdown, markdownToDoc, parseDiagramDocument, parseInfographicDocument, parseTableDocument, serializeDiagramDocument, serializeInfographicDocument, serializeTableDocument, tableFallbackMarkdown, type NoteCreateKind, type Notebook, type AuthUser, type MemoSummary, type MemoDetail, type MemoTemplate as SavedMemoTemplate, getMemoDisplayTitle } from "@edgeever/shared";
 import { toggleMobileMemoSelection } from "@edgeever/shared/mobile-ui";
 import type {
   Pane,
@@ -113,7 +111,6 @@ import {
   putLocalMemo,
   putLocalNotebook,
 } from "@/lib/local-mirror";
-import { isNotebookNotEmptyError } from "@/lib/notebook-delete";
 import { getPersistentDataScopeOrigin } from "@/lib/app-page-path";
 import { createRepository } from "@/lib/repository";
 import { notifyRepositoryMutation } from "@/lib/repository-events";
@@ -128,6 +125,9 @@ import { paneEnterMotion } from "@/lib/motion";
 import { WorkspaceMotionProvider } from "./WorkspaceMotionProvider";
 import { useWorkspaceRoute } from "@/hooks/useWorkspaceRoute";
 import { useNoteProse } from "@/hooks/useNoteProse";
+import { clearDemoNoteProse } from "@/lib/note-prose-local";
+import { DEFAULT_NOTE_PROSE_STYLE_PREFERENCES, writeNoteProseStylePreference } from "@/lib/note-prose-style-preference";
+import { applyEditorBodyFontPreference, writeEditorBodyFontPreference } from "@/lib/editor-body-font";
 import { useWorkspacePreferences } from "@/hooks/useWorkspacePreferences";
 import { useWorkspaceSelection } from "@/hooks/useWorkspaceSelection";
 import { useMemoLinkNavigation } from "@/hooks/useMemoLinkNavigation";
@@ -149,15 +149,17 @@ import { EditorPaneErrorBoundary, EditorRecoveryPane } from "./EditorPaneErrorBo
 import { NoteInSeparateWindowPane } from "./NoteInSeparateWindowPane";
 import { canOpenNoteWindows, noteWindowSyncUpdate, useDetachedMemoIds, type NoteWindowSyncCompletedDetail } from "@/lib/desktop-note-windows";
 import { isMarkdownFile, readMarkdownFile } from "@/lib/markdown-file-import";
-import { compressImageForUpload } from "@/lib/image-compression";
-import { createScreenshotMemo, screenshotFileFromImportPayload, screenshotImportDedupeKey, screenshotImportGate } from "@/lib/screenshot-import";
-import { createSharedFileMemo, sharedFileTitle } from "@/lib/shared-file-import";
-import { createWeChatChatMemo } from "@/lib/wechat-chat-import";
-import { copyMarkdownToWeChat } from "@/lib/wechat-copy";
-import { isDesktopResourceRuntime, stageDesktopResource, toDesktopResourceUrl } from "@/lib/desktop-resources";
-import { findMatchingMemoResource } from "@/lib/staged-resource-repair";
+import { importDesktopScreenshot, type DesktopScreenshotPayload } from "@/lib/desktop-screenshot-import";
+import { importDesktopShare, type DesktopSharePayload } from "@/lib/desktop-share-import";
 import { prefersChineseContent } from "@/lib/bilingual-content-locale";
 
+const findInboxNotebookId = (notebooks: Notebook[]) =>
+  notebooks.find((notebook) => notebook.id === "nb_inbox" || notebook.slug === "inbox" || notebook.name === "等待分类")?.id ?? null;
+
+const NotebookAppearanceDialog = lazy(() => import("./dialogs/NotebookAppearanceDialog").then((module) => ({ default: module.NotebookAppearanceDialog })));
+const ShareMemoDialog = lazy(() => import("./dialogs/ShareMemoDialog").then((module) => ({ default: module.ShareMemoDialog })));
+const QuickMemoSwitcher = lazy(() => import("./QuickMemoSwitcher").then((module) => ({ default: module.QuickMemoSwitcher })));
+const PluginPanelDialog = lazy(() => import("./plugins/PluginPanelDialog").then((module) => ({ default: module.PluginPanelDialog })));
 const EditorPane = lazy(() => import("./EditorPane").then((module) => ({ default: module.EditorPane })));
 const DiagramEditorPane = lazy(() => import("./DiagramEditorPane"));
 const TableEditorPane = lazy(() => import("./TableEditorPane"));
@@ -167,6 +169,8 @@ const AssetsPane = lazy(() => import("./AssetsPane").then((module) => ({ default
 const SettingsPane = lazy(() => import("./SettingsPane").then((module) => ({ default: module.SettingsPane })));
 const PluginMarketplacePane = lazy(() => import("./PluginMarketplacePane").then((module) => ({ default: module.PluginMarketplacePane })));
 const NotebookPane = lazy(() => import("./NotebookPane").then((module) => ({ default: module.NotebookPane })));
+const ThirdPartyImportDialog = lazy(() => import("./settings/ThirdPartyImportDialog").then((module) => ({ default: module.ThirdPartyImportDialog })));
+const WeChatImportSetupNotice = lazy(() => import("./settings/WeChatImportSetup").then((module) => ({ default: module.WeChatImportSetupNotice })));
 const EvernoteImportGuidePane = lazy(() =>
   import("./EvernoteImportGuidePane").then((module) => ({ default: module.EvernoteImportGuidePane }))
 );
@@ -265,6 +269,7 @@ export const WorkspaceApp = ({
   const createMemoInFlightRef = useRef(false);
   const memoDocumentActionIdRef = useRef(0);
   const [memoDocumentActionRequest, setMemoDocumentActionRequest] = useState<MemoDocumentActionRequest | null>(null);
+  const [listShareMemoId, setListShareMemoId] = useState<string | null>(null);
   const [memoDeleteConfirmation, setMemoDeleteConfirmation] = useState<MemoDeleteConfirmation | null>(null);
   const [emptyTrashConfirmationOpen, setEmptyTrashConfirmationOpen] = useState(false);
   const [appearanceNotebook, setAppearanceNotebook] = useState<Notebook | null>(null);
@@ -343,14 +348,19 @@ export const WorkspaceApp = ({
     if (!pluginHostReady) return;
     let active = true;
     let running = false;
+    let lastCheckedAt = Number.NEGATIVE_INFINITY;
     const updateOfficialPlugins = async () => {
-      if (!active || running) return;
+      if (!active || running || document.visibilityState === "hidden" || isBrowserOffline()) return;
       running = true;
       try {
         const pendingTrustPluginIds = await pluginHost.syncFromCatalog();
         if (active && pendingTrustPluginIds.length > 0 && !hasAcknowledgedPluginTrustWarning()) {
           setPendingCatalogTrustPluginIds(pendingTrustPluginIds);
         }
+        // Catalog enable/disable changes remain immediate on focus. Only the
+        // release/package update lookup is throttled.
+        if (Date.now() - lastCheckedAt < 5 * 60_000) return;
+        lastCheckedAt = Date.now();
         const marketplace = await loadResolvedPluginMarketplace();
         await updateOfficialMarketplacePlugins(pluginHost, marketplace.entries);
         const firstResolutionError = Object.entries(marketplace.resolutionErrors)[0];
@@ -496,6 +506,11 @@ export const WorkspaceApp = ({
       } catch {
         // Local storage can be unavailable in private or restricted browser contexts.
       }
+      clearDemoNoteProse();
+      writeNoteProseStylePreference(DEFAULT_NOTE_PROSE_STYLE_PREFERENCES);
+      const defaultBodyFont = { choice: "system" as const, customFamily: "" };
+      writeEditorBodyFontPreference(defaultBodyFont);
+      applyEditorBodyFontPreference(defaultBodyFont);
       setDemoResetConfirmationOpen(false);
       queryClient.removeQueries({ queryKey: ["memo"] });
       await Promise.all([
@@ -538,7 +553,7 @@ export const WorkspaceApp = ({
     setShortcutSettings,
     shortcutSettings,
   } = useWorkspacePreferences();
-  const { noteProse, updateNoteProse } = useNoteProse();
+  const { noteProse, updateNoteProse } = useNoteProse({ demoMode });
   const [rightView, setRightView] = useState<"editor" | "settings" | "plugins" | "assets" | "tags" | "templates" | "ai-prompts" | "execution-center" | "evernote-migration">(() =>
     isInitialSettingsRoute
       ? "settings"
@@ -662,6 +677,7 @@ export const WorkspaceApp = ({
   }, [invalidateWorkspaceQueries, repository, runQueuedSync, syncSummary.total]);
 
   const noteImport = useNoteImport(authRequired ? user?.id ?? null : null, user?.displayName || user?.username || "Local", async () => { await refreshWorkspaceFromServer("manual"); });
+  const noteImportOpen = useSyncExternalStore(noteImport.subscribe, () => noteImport.getSnapshot().open);
 
   const refreshedBackupRestores = useRef(new Set<string>());
   useEffect(() => {
@@ -725,11 +741,12 @@ export const WorkspaceApp = ({
     return () => window.removeEventListener(NOTEBOOK_LIST_REFRESHED_EVENT, applyNotebookRefresh);
   }, [localDataScope, queryClient]);
 
-  const notebooksQuery = useQuery({
+  const notebooksQueryOptions = {
     queryKey: ["notebooks"],
     queryFn: () => repository.listNotebooks(),
-    networkMode: "offlineFirst",
-  });
+    networkMode: "offlineFirst" as const,
+  };
+  const notebooksQuery = useQuery(notebooksQueryOptions);
 
   const templatesQuery = useQuery({
     queryKey: ["templates"],
@@ -760,10 +777,7 @@ export const WorkspaceApp = ({
 
   const mobileEditorReturnMemoId = route.mobileEditorReturnMemoId;
   const visibleActivePane: Pane = mobileEditorReturnMemoId ? "memos" : activePane;
-  const defaultMemoNotebookId =
-    notebooks.find(
-      (notebook) => notebook.id === "nb_inbox" || notebook.slug === "inbox" || notebook.name === "等待分类"
-    )?.id ?? null;
+  const defaultMemoNotebookId = findInboxNotebookId(notebooks);
   const createMemoNotebookId = getCreateMemoNotebookId(selectedNotebookId, notebooks, defaultMemoNotebookId);
   const canCreateMemo = Boolean(createMemoNotebookId && memoView !== "trash");
   const memoSelectionModeActive = memoSelectionMode || selectedMemoIds.size > 0;
@@ -1172,9 +1186,9 @@ export const WorkspaceApp = ({
 
     const loadedMemos = Array.from(memoMap.values());
     return window.edgeeverDesktop?.isAvailable && (memoSortMode === "title-asc" || memoSortMode === "title-desc")
-      ? sortDesktopTitleMemoSummaries(loadedMemos, memoSortMode)
+      ? sortDesktopTitleMemoSummaries(loadedMemos, memoSortMode, memoView !== "trash")
       : loadedMemos;
-  }, [memosQuery.data?.pages, mobileEditorReturnPreview, memoSortMode]);
+  }, [memosQuery.data?.pages, mobileEditorReturnPreview, memoSortMode, memoView]);
   const totalMemoCount = memosQuery.data?.pages[0]?.totalCount ?? memos.length;
   const handleLoadMoreMemos = useCallback(() => {
     if (!memosQuery.hasNextPage || memosQuery.isFetchingNextPage) {
@@ -1260,6 +1274,7 @@ export const WorkspaceApp = ({
 
   const createNotebookMutation = useMutation({
     mutationFn: repository.createNotebook,
+    networkMode: "always",
     onSuccess: async (data) => {
       clearPendingMemoSelection();
       setSelectedTag(null);
@@ -1287,22 +1302,40 @@ export const WorkspaceApp = ({
   });
 
   const deleteNotebookMutation = useMutation({
-    mutationFn: repository.deleteNotebook,
-    onSuccess: async (_data, notebookId) => {
-      if (selectedNotebookId === notebookId) {
+    networkMode: "always",
+    mutationFn: async (notebookId: string) => {
+      const notebookIds = new Set(getNotebookDescendantIds(notebooks, notebookId));
+      const openMemo = memoQuery.data?.memo;
+      if (openMemo && notebookIds.has(openMemo.notebookId) && pendingEditorSaveRef.current
+        && !await pendingEditorSaveRef.current()) {
+        throw new Error("Could not save the open note before deleting its notebook");
+      }
+      await repository.trashNotebook(notebookId);
+      return notebookIds;
+    },
+    onSuccess: async (deletedNotebookIds) => {
+      const activeMemo = memoQuery.data?.memo ?? memos.find((memo) => memo.id === selectedMemoId);
+      if (selectedNotebookId && deletedNotebookIds.has(selectedNotebookId)) {
         setSelectedNotebookId(null);
+        clearMemoSelection();
+        setSelectedMemoId(null);
+      } else if (memoView !== "trash" && activeMemo && deletedNotebookIds.has(activeMemo.notebookId)) {
+        clearMemoSelection();
         setSelectedMemoId(null);
       }
-      await queryClient.invalidateQueries({ queryKey: ["notebooks"] });
-      await queryClient.invalidateQueries({ queryKey: ["memos"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["notebooks"] }),
+        queryClient.invalidateQueries({ queryKey: ["memos"] }),
+        queryClient.invalidateQueries({ queryKey: ["memo"] }),
+        queryClient.invalidateQueries({ queryKey: ["tags"] }),
+        queryClient.invalidateQueries({ queryKey: ["resources"] }),
+      ]);
     },
-    onError: (error) => {
+    onError: () => {
       setNotebookDeleteConfirmation(null);
       setAppNoticeDialog({
         title: t("workspaceDialogs.deleteNotebookFailedTitle"),
-        description: isNotebookNotEmptyError(error)
-          ? t("workspaceDialogs.deleteNotebookNotEmpty")
-          : t("workspaceDialogs.deleteNotebookFailed"),
+        description: t("workspaceDialogs.deleteNotebookFailed"),
       });
     },
   });
@@ -1399,9 +1432,10 @@ export const WorkspaceApp = ({
         mobileViewport: !isDesktopViewport(),
         desktopRuntime: Boolean(window.edgeeverDesktop?.isAvailable),
       });
+      const timeZone = getBrowserTimeZone();
       const data = requiresRemoteMemo
-        ? await api.useTemplate(input.templateId, input.notebookId, input.locale)
-        : await repository.useTemplate(input.templateId, input.notebookId, input.locale);
+        ? await api.useTemplate(input.templateId, input.notebookId, input.locale, timeZone)
+        : await repository.useTemplate(input.templateId, input.notebookId, input.locale, timeZone);
       if (requiresRemoteMemo) notifyRepositoryMutation(localDataScope, { type: "note.created", note: data.memo });
       await putLocalMemo(localDataScope, data.memo);
       return data;
@@ -1447,6 +1481,10 @@ export const WorkspaceApp = ({
 
   const mergeMutation = useMutation({
     mutationFn: repository.mergeMemos,
+    onError: (error) => setAppNoticeDialog({
+      title: t("memoList.mergeMemos"),
+      description: error instanceof Error ? error.message : String(error),
+    }),
     onSuccess: async (data) => {
       clearMemoSelection();
       cacheMemoDetail(queryClient, data.memo, "notebook");
@@ -1739,321 +1777,91 @@ export const WorkspaceApp = ({
     setNotebookDeleteConfirmation(notebook);
   };
 
-  const handleImportScreenshot = useCallback(async (payload: { captureId?: string; name: string; type: string; title?: string; bytes: Uint8Array }) => {
-    const importKey = screenshotImportDedupeKey(payload);
-    if (!screenshotImportGate.tryBegin(importKey)) return;
-
-    const notebookId = selectedNotebookId && notebooks.some((notebook) => notebook.id === selectedNotebookId) && memoView !== "trash"
-      ? selectedNotebookId
-      : defaultMemoNotebookId;
-    if (!notebookId) {
-      screenshotImportGate.fail();
-      return;
-    }
-
-    const file = screenshotFileFromImportPayload(payload);
-    if (file.size === 0) {
-      screenshotImportGate.fail();
-      setAppNoticeDialog({
-        title: t("memoList.importScreenshotFailedTitle"),
-        description: t("memoList.importScreenshotEmpty"),
-      });
-      return;
-    }
-    setTemplatesOpen(false);
-    setMobileBottomNavActive("home");
-    creatingMemoSelectionRef.current = true;
-    let resumeDesktopSync: (() => void) | null = null;
-    try {
-      if (isDesktopResourceRuntime()) {
-        resumeDesktopSync = await (await import("@/lib/desktop-sync")).pauseDesktopSyncForImport();
-      }
-      const preparedFile = imageCompressionEnabled ? (await compressImageForUpload(file)).file : file;
-      const memo = await createScreenshotMemo({
-        notebookId,
-        title: payload.title?.trim() || "",
-        file: preparedFile,
-        createMemo: (input) => repository.createMemo(input),
-        uploadResource: async (memoId, uploadFile) => {
-          try {
-            const { resource } = await repository.uploadMemoResource(memoId, uploadFile);
-            return { url: toDesktopResourceUrl(resource.url), filename: resource.filename };
-          } catch (error) {
-            if (!isDesktopResourceRuntime()) throw error;
-            const listed = await repository.listResources().catch(() => ({ resources: [] as Array<{ memoId?: string; url: string; filename?: string | null; kind?: string | null }> }));
-            const existing = findMatchingMemoResource(
-              listed.resources.filter((resource) => resource.memoId === memoId),
-              uploadFile.name,
-              "image",
-            );
-            if (existing) return { url: toDesktopResourceUrl(existing.url), filename: existing.filename || uploadFile.name };
-            const staged = await stageDesktopResource(memoId, uploadFile);
-            if (!staged) throw error;
-            return { url: `edgeever-staged://${staged.id}`, filename: uploadFile.name };
-          }
-        },
-        updateMemo: (created, content) => repository.updateMemo(created, {
-          expectedRevision: created.revision,
-          expectedContentHash: created.contentHash,
-          editSessionId: `screenshot:${created.id}`,
-          title: created.title ?? "",
-          contentJson: content.contentJson,
-          contentMarkdown: content.contentMarkdown,
-          tags: created.tags,
-        }),
-        deleteMemo: (memoId) => isDesktopResourceRuntime()
-          ? import("@/lib/desktop-repository").then(({ cancelPendingDesktopImportMemo }) => cancelPendingDesktopImportMemo(memoId))
-          : repository.deleteMemo(memoId, true),
-      });
+  const handleImportScreenshot = (payload: DesktopScreenshotPayload) => importDesktopScreenshot(payload, {
+    resolveNotebookId: async () => {
+      const data = notebooksQuery.data ?? await queryClient.fetchQuery(notebooksQueryOptions);
+      const availableNotebooks = data?.notebooks ?? [];
+      return selectedNotebookId && memoView !== "trash" && availableNotebooks.some((notebook) => notebook.id === selectedNotebookId)
+        ? selectedNotebookId
+        : findInboxNotebookId(availableNotebooks);
+    },
+    repository,
+    imageCompressionEnabled,
+    onStart: () => {
+      setTemplatesOpen(false);
+      setMobileBottomNavActive("home");
+      creatingMemoSelectionRef.current = true;
+    },
+    onImported: async (memo) => {
       await putLocalMemo(localDataScope, memo);
       revealCreatedMemo(memo);
-      screenshotImportGate.finish(importKey);
-    } catch {
-      screenshotImportGate.fail();
-      creatingMemoSelectionRef.current = false;
+    },
+    onFailure: (reason) => {
+      if (reason === "save-failed") creatingMemoSelectionRef.current = false;
       setAppNoticeDialog({
         title: t("memoList.importScreenshotFailedTitle"),
-        description: t("memoList.importScreenshotFailed"),
+        description: t(reason === "empty" ? "memoList.importScreenshotEmpty" : "memoList.importScreenshotFailed"),
       });
-    } finally {
-      resumeDesktopSync?.();
-    }
-  }, [defaultMemoNotebookId, imageCompressionEnabled, localDataScope, memoView, notebooks, repository, selectedNotebookId, t]);
-
+    },
+  });
   const handleImportScreenshotRef = useRef(handleImportScreenshot);
   handleImportScreenshotRef.current = handleImportScreenshot;
 
-  const pendingWeChatImportsRef = useRef<Array<{
-    ok: boolean;
-    kind?: "file";
-    reason?: string;
-    importId?: string;
-    title?: string;
-    filename?: string;
-    mimeType?: string;
-    byteSize?: number;
-    markdown?: string;
-    media?: Array<{ id: string; filename: string; mimeType: string; byteSize: number }>;
-  }>>([]);
-
-  const handleImportSharedFile = useCallback(async (payload: {
-    ok: boolean;
-    reason?: string;
-    importId?: string;
-    filename?: string;
-    mimeType?: string;
-  }) => {
-    const bridge = window.edgeeverDesktop;
-    if (!payload.ok || !payload.importId || !payload.filename) {
-      setAppNoticeDialog({
-        title: t("memoList.importSharedFileFailedTitle"),
-        description: payload.reason === "too-large"
-          ? t("memoList.importSharedFileTooLarge")
-          : payload.reason === "unreadable"
-            ? t("memoList.importSharedFileUnreadable")
-            : t("memoList.importSharedFileFailed"),
-      });
-      return;
-    }
-    const notebookId = selectedNotebookId && notebooks.some((notebook) => notebook.id === selectedNotebookId) && memoView !== "trash"
-      ? selectedNotebookId
-      : defaultMemoNotebookId;
-    if (!notebookId) {
-      pendingWeChatImportsRef.current.push({ ...payload, kind: "file" });
-      return;
-    }
-    const importId = payload.importId;
-    const filename = payload.filename;
-    setTemplatesOpen(false);
-    setMobileBottomNavActive("home");
-    creatingMemoSelectionRef.current = true;
-    setSharedFileImportsInProgress((count) => count + 1);
-    let savedMemo: MemoDetail | null = null;
-    let resumeDesktopSync: (() => void) | null = null;
-    try {
-      if (isDesktopResourceRuntime()) {
-        resumeDesktopSync = await (await import("@/lib/desktop-sync")).pauseDesktopSyncForImport();
-      }
-      const memo = await createSharedFileMemo({
-        notebookId,
-        filename,
-        file: await (async () => {
-          const shared = await bridge?.readWeChatImportMedia?.(importId, "file");
-          if (!shared?.bytes?.byteLength) throw new Error("Missing shared file");
-          const bytes = shared.bytes;
-          const copy = new ArrayBuffer(bytes.byteLength);
-          new Uint8Array(copy).set(bytes);
-          return new File([copy], shared.filename || filename, { type: shared.mimeType || payload.mimeType || "application/octet-stream" });
-        })(),
-        createMemo: (input) => repository.createMemo(input),
-        prepareFile: async (file) => (imageCompressionEnabled && file.type.startsWith("image/")
-          ? (await compressImageForUpload(file)).file
-          : file),
-        uploadResource: async (memoId, uploadFile) => {
-          try {
-            const { resource } = await repository.uploadMemoResource(memoId, uploadFile);
-            return { url: toDesktopResourceUrl(resource.url), filename: resource.filename };
-          } catch (error) {
-            if (!isDesktopResourceRuntime()) throw error;
-            const listed = await repository.listResources().catch(() => ({ resources: [] as Array<{ memoId?: string; url: string; filename?: string | null; kind?: string | null }> }));
-            const existing = findMatchingMemoResource(
-              listed.resources.filter((resource) => resource.memoId === memoId),
-              uploadFile.name,
-              uploadFile.type.startsWith("image/") ? "image" : "attachment",
-            );
-            if (existing) return { url: toDesktopResourceUrl(existing.url), filename: existing.filename };
-            const staged = await stageDesktopResource(memoId, uploadFile);
-            if (!staged) throw error;
-            return { url: `edgeever-staged://${staged.id}`, filename: uploadFile.name };
-          }
-        },
-        updateMemo: (created, content) => repository.updateMemo(created, {
-          expectedRevision: created.revision,
-          expectedContentHash: created.contentHash,
-          editSessionId: `share:${created.id}`,
-          title: created.title ?? sharedFileTitle(filename),
-          contentJson: content.contentJson,
-          contentMarkdown: content.contentMarkdown,
-          tags: created.tags,
-        }),
-        deleteMemo: (memoId) => isDesktopResourceRuntime()
-          ? import("@/lib/desktop-repository").then(({ cancelPendingDesktopImportMemo }) => cancelPendingDesktopImportMemo(memoId))
-          : repository.deleteMemo(memoId, true),
-      });
-      savedMemo = memo;
-      await bridge?.finishWeChatImport?.(importId, true).catch(() => undefined);
+  const desktopShareNotebookId = selectedNotebookId && memoView !== "trash" && notebooks.some((notebook) => notebook.id === selectedNotebookId)
+    ? selectedNotebookId
+    : defaultMemoNotebookId;
+  const pendingDesktopShares = useRef<DesktopSharePayload[]>([]);
+  const handleImportDesktopShare = (payload: DesktopSharePayload) => importDesktopShare(payload, {
+    notebookId: desktopShareNotebookId,
+    repository,
+    imageCompressionEnabled,
+    onPending: (item) => pendingDesktopShares.current.push(item),
+    onStart: (kind) => {
+      setTemplatesOpen(false);
+      setMobileBottomNavActive("home");
+      creatingMemoSelectionRef.current = true;
+      const setInProgress = kind === "file" ? setSharedFileImportsInProgress : setWeChatImportsInProgress;
+      setInProgress((count) => count + 1);
+    },
+    onImported: async (memo) => {
       await putLocalMemo(localDataScope, memo).catch(() => undefined);
       revealCreatedMemo(memo);
-    } catch {
-      if (!savedMemo) {
-        await bridge?.finishWeChatImport?.(importId, false).catch(() => undefined);
+    },
+    onFailure: (kind, failure) => {
+      if (failure.type !== "invalid") creatingMemoSelectionRef.current = false;
+      if (failure.type === "reveal") return;
+      if (kind === "file") {
+        const reason = failure.type === "invalid" ? failure.reason : undefined;
+        const description = reason === "too-large" ? "memoList.importSharedFileTooLarge"
+          : reason === "unreadable" ? "memoList.importSharedFileUnreadable"
+          : "memoList.importSharedFileFailed";
+        setAppNoticeDialog({ title: t("memoList.importSharedFileFailedTitle"), description: t(description) });
+      } else if (failure.type === "save") {
+        setWeChatImportFailureId(failure.importId);
+      } else {
+        const description = failure.reason === "unsupported-messages" ? "memoList.importWeChatUnsupportedMessages"
+          : failure.reason === "unrecognized" ? "memoList.importWeChatUnrecognized"
+          : "memoList.importWeChatFailed";
         setAppNoticeDialog({
-          title: t("memoList.importSharedFileFailedTitle"),
-          description: t("memoList.importSharedFileFailed"),
+          title: t("memoList.importWeChatFailedTitle"),
+          description: t(description),
         });
       }
-      creatingMemoSelectionRef.current = false;
-    } finally {
-      resumeDesktopSync?.();
-      setSharedFileImportsInProgress((count) => Math.max(0, count - 1));
-    }
-  }, [defaultMemoNotebookId, imageCompressionEnabled, localDataScope, memoView, notebooks, repository, selectedNotebookId, t]);
-
-  const handleImportWeChatChat = useCallback(async (payload: {
-    ok: boolean;
-    kind?: "file";
-    reason?: string;
-    importId?: string;
-    title?: string;
-    filename?: string;
-    mimeType?: string;
-    markdown?: string;
-    media?: Array<{ id: string; filename: string; mimeType: string; byteSize: number }>;
-  }) => {
-    if (payload.kind === "file") {
-      await handleImportSharedFile(payload);
-      return;
-    }
-    const bridge = window.edgeeverDesktop;
-    if (!payload.ok || !payload.importId || !payload.markdown) {
-      setAppNoticeDialog({
-        title: t("memoList.importWeChatFailedTitle"),
-        description: payload.reason === "unrecognized"
-          ? t("memoList.importWeChatUnrecognized")
-          : t("memoList.importWeChatFailed"),
-      });
-      return;
-    }
-    const notebookId = selectedNotebookId && notebooks.some((notebook) => notebook.id === selectedNotebookId) && memoView !== "trash"
-      ? selectedNotebookId
-      : defaultMemoNotebookId;
-    if (!notebookId) {
-      pendingWeChatImportsRef.current.push(payload);
-      return;
-    }
-    const importId = payload.importId;
-    const markdown = payload.markdown;
-    setTemplatesOpen(false);
-    setMobileBottomNavActive("home");
-    creatingMemoSelectionRef.current = true;
-    setWeChatImportsInProgress((count) => count + 1);
-    let savedMemo: MemoDetail | null = null;
-    let resumeDesktopSync: (() => void) | null = null;
-    try {
-      if (isDesktopResourceRuntime()) {
-        resumeDesktopSync = await (await import("@/lib/desktop-sync")).pauseDesktopSyncForImport();
-      }
-      const memo = await createWeChatChatMemo({
-        notebookId,
-        title: payload.title?.trim() || "",
-        markdown,
-        media: payload.media ?? [],
-        createMemo: (input) => repository.createMemo(input),
-        readMedia: async (item) => {
-          const file = await bridge?.readWeChatImportMedia?.(importId, item.id);
-          if (!file?.bytes?.byteLength) throw new Error("Missing WeChat attachment");
-          const bytes = file.bytes;
-          const copy = new ArrayBuffer(bytes.byteLength);
-          new Uint8Array(copy).set(bytes);
-          return new File([copy], file.filename || item.filename, { type: file.mimeType || item.mimeType });
-        },
-        prepareFile: async (file) => (imageCompressionEnabled && file.type.startsWith("image/")
-          ? (await compressImageForUpload(file)).file
-          : file),
-        uploadResource: async (memoId, uploadFile) => {
-          try {
-            const { resource } = await repository.uploadMemoResource(memoId, uploadFile);
-            return { url: toDesktopResourceUrl(resource.url) };
-          } catch (error) {
-            if (!isDesktopResourceRuntime()) throw error;
-            const listed = await repository.listResources().catch(() => ({ resources: [] as Array<{ memoId?: string; url: string; filename?: string | null; kind?: string | null }> }));
-            const existing = findMatchingMemoResource(
-              listed.resources.filter((resource) => resource.memoId === memoId),
-              uploadFile.name,
-              uploadFile.type.startsWith("image/") ? "image" : "attachment",
-            );
-            if (existing) return { url: toDesktopResourceUrl(existing.url) };
-            const staged = await stageDesktopResource(memoId, uploadFile);
-            if (!staged) throw error;
-            return { url: `edgeever-staged://${staged.id}` };
-          }
-        },
-        updateMemo: (created, content) => repository.updateMemo(created, {
-          expectedRevision: created.revision,
-          expectedContentHash: created.contentHash,
-          editSessionId: `wechat:${created.id}`,
-          title: created.title ?? payload.title ?? "",
-          contentJson: content.contentJson,
-          contentMarkdown: content.contentMarkdown,
-          tags: created.tags,
-        }),
-        deleteMemo: (memoId) => isDesktopResourceRuntime()
-          ? import("@/lib/desktop-repository").then(({ cancelPendingDesktopImportMemo }) => cancelPendingDesktopImportMemo(memoId))
-          : repository.deleteMemo(memoId, true),
-      });
-      savedMemo = memo;
-      await bridge?.finishWeChatImport?.(importId, true).catch(() => undefined);
-      await putLocalMemo(localDataScope, memo).catch(() => undefined);
-      revealCreatedMemo(memo);
-    } catch {
-      if (!savedMemo) {
-        await bridge?.finishWeChatImport?.(importId, false).catch(() => undefined);
-        setWeChatImportFailureId(importId);
-      }
-      creatingMemoSelectionRef.current = false;
-    } finally {
-      resumeDesktopSync?.();
-      setWeChatImportsInProgress((count) => Math.max(0, count - 1));
-    }
-  }, [defaultMemoNotebookId, handleImportSharedFile, imageCompressionEnabled, localDataScope, memoView, notebooks, repository, selectedNotebookId, t]);
-
-  const handleImportWeChatChatRef = useRef(handleImportWeChatChat);
-  handleImportWeChatChatRef.current = handleImportWeChatChat;
+    },
+    onFinish: (kind) => {
+      const setInProgress = kind === "file" ? setSharedFileImportsInProgress : setWeChatImportsInProgress;
+      setInProgress((count) => Math.max(0, count - 1));
+    },
+  });
+  const handleImportDesktopShareRef = useRef(handleImportDesktopShare);
+  handleImportDesktopShareRef.current = handleImportDesktopShare;
 
   useEffect(() => {
-    const pending = pendingWeChatImportsRef.current.splice(0);
-    for (const payload of pending) void handleImportWeChatChat(payload);
-  }, [handleImportWeChatChat]);
+    if (!desktopShareNotebookId) return;
+    for (const payload of pendingDesktopShares.current.splice(0)) {
+      void handleImportDesktopShareRef.current(payload);
+    }
+  }, [desktopShareNotebookId]);
 
   const handleCreateMemo = (kind?: NoteCreateKind) => {
     const targetNotebookId = createMemoNotebookId;
@@ -2318,7 +2126,7 @@ export const WorkspaceApp = ({
   };
 
   const handleMerge = () => {
-    if (selectedMemoIds.size < 2 || memoView === "trash") {
+    if (mergeMutation.isPending || selectedMemoIds.size < 2 || memoView === "trash") {
       return;
     }
 
@@ -2335,13 +2143,16 @@ export const WorkspaceApp = ({
 
     setIsExportingSelectedMemos(true);
     setSelectedMarkdownExportProgress({ completed: 0, total: selectedMemoIds.size });
-    void exportSelectedMemosAsMarkdownZip({
-      memoIds: Array.from(selectedMemoIds),
-      listNotebooks: api.listNotebooks,
-      getPage: api.getMarkdownExportPage,
-      getResourceBlob: api.getResourceBlob,
-      onProgress: setSelectedMarkdownExportProgress,
-    }).then((result) => {
+    void (async () => {
+      const { exportSelectedMemosAsMarkdownZip } = await import("@/lib/selected-markdown-export");
+      return exportSelectedMemosAsMarkdownZip({
+        memoIds: Array.from(selectedMemoIds),
+        listNotebooks: api.listNotebooks,
+        getPage: api.getMarkdownExportPage,
+        getResourceBlob: api.getResourceBlob,
+        onProgress: setSelectedMarkdownExportProgress,
+      });
+    })().then((result) => {
       if (result.status === "too-many") {
         setAppNoticeDialog({
           title: t("workspace.selection.export"),
@@ -2867,9 +2678,12 @@ export const WorkspaceApp = ({
         }
       }
     });
-    // The Markdown listener is what marks the renderer ready, so register this first.
+    // Register screenshot and WeChat listeners before Markdown signals renderer readiness.
     const removeWeChatListener = bridge.onImportWeChatChat?.((payload) => {
-      void handleImportWeChatChatRef.current(payload);
+      void handleImportDesktopShareRef.current(payload);
+    }) ?? (() => {});
+    const removeScreenshotListener = bridge.onImportScreenshot?.((payload) => {
+      void handleImportScreenshotRef.current(payload);
     }) ?? (() => {});
     const removeMarkdownListener = bridge.onImportMarkdown((payload) => {
       const notebookId = selectedNotebookId && notebooks.some((notebook) => notebook.id === selectedNotebookId)
@@ -2879,9 +2693,6 @@ export const WorkspaceApp = ({
       const title = payload.name.replace(/\.(?:md|markdown)$/i, "").trim();
       createMemoMutation.mutate({ notebookId, title, contentMarkdown: payload.content, tags: [] });
     });
-    const removeScreenshotListener = bridge.onImportScreenshot?.((payload) => {
-      void handleImportScreenshotRef.current(payload);
-    }) ?? (() => {});
     return () => {
       removeCommandListener();
       removeWeChatListener();
@@ -3435,10 +3246,15 @@ export const WorkspaceApp = ({
           </div>
         </div>
       )}
-      <div className="min-w-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
+        {window.edgeeverDesktop?.claimWeChatShareSetup && (
+          <Suspense fallback={null}>
+            <WeChatImportSetupNotice />
+          </Suspense>
+        )}
         <main
           className={cn(
-            "edgeever-workspace-grid grid h-[100dvh] min-h-0 grid-cols-[minmax(0,1fr)]",
+            "edgeever-workspace-grid grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)]",
             desktopFocusModeActive
               ? "edgeever-workspace-grid--focus"
               : rightView === "editor"
@@ -3476,6 +3292,7 @@ export const WorkspaceApp = ({
                   onCreateMemo={handleCreateMemo}
                   onCreateNotebook={handleCreateNotebook}
                   onRenameNotebook={handleRenameNotebook}
+                  onImportMarkdown={notebookId => noteImport.open("markdown", notebookId)}
                   onEditNotebookAppearance={setAppearanceNotebook}
                   onDeleteNotebook={handleDeleteNotebook}
                   onMoveNotebook={handleMoveNotebook}
@@ -3601,7 +3418,6 @@ export const WorkspaceApp = ({
               onReplaceSelection={replaceMemoSelection}
               onOpenAssets={handleOpenAssets}
               onOpenTags={handleOpenTags}
-              onOpenSettings={handleOpenSettings}
               onSyncMemos={() => void syncMemosManually()}
               isSyncingMemos={isManualMemoSyncing || isSyncingQueuedChanges || isPullRefreshing || memosQuery.isRefetching}
               canSyncMemos={isOnline}
@@ -3653,6 +3469,11 @@ export const WorkspaceApp = ({
               onRestoreMemo={handleRestoreMemoFromList}
               onMoveMemo={handleMoveMemoFromList}
               onRequestDocumentAction={(memoId: string, action: MemoDocumentAction, printWindow?: Window | null) => {
+                // Link sharing only needs the note ID, regardless of its editor type.
+                if (action === "share") {
+                  setListShareMemoId(memoId);
+                  return;
+                }
                 clearPendingMemoSelection();
                 if (shouldNavigateHomeWhenOpeningMemo(memoView)) {
                   navigateWorkspaceHome();
@@ -3685,13 +3506,10 @@ export const WorkspaceApp = ({
                   return "editor";
                 }
 
-                try {
-                  const { memo } = await repository.getMemo(memoId, memoView === "trash");
-                  await copyMarkdownToWeChat(memo.contentMarkdown);
-                  return "copied";
-                } catch {
-                  return "error";
-                }
+                const { memo } = await repository.getMemo(memoId, memoView === "trash");
+                const { copyMarkdownToWeChat } = await import("@/lib/wechat-copy");
+                await copyMarkdownToWeChat(memo.contentMarkdown);
+                return "copied";
               }}
               onTogglePinMemo={handleToggleMemoPinned}
               onPinSelectedMemos={handlePinSelectedMemos}
@@ -3751,6 +3569,7 @@ export const WorkspaceApp = ({
                     isOwner={authRequired && user?.role === "owner"}
                     user={user}
                     noteImport={noteImport}
+                    defaultImportNotebookId={defaultMemoNotebookId}
                     refreshWorkspaceAfterImport={async () => {
                       await refreshWorkspaceFromServer("manual");
                     }}
@@ -4061,19 +3880,23 @@ export const WorkspaceApp = ({
         </main>
       </div>
 
-      <QuickMemoSwitcher
-        open={quickSwitcherOpen}
-        query={quickSwitcherQuery}
-        repository={repository}
-        onOpenChange={(open) => {
-          setQuickSwitcherOpen(open);
-          if (!open) {
-            setQuickSwitcherQuery("");
-          }
-        }}
-        onQueryChange={setQuickSwitcherQuery}
-        onOpenMemo={handleOpenQuickSwitcherMemo}
-      />
+      {quickSwitcherOpen && (
+        <Suspense fallback={<DeferredToolLoading />}>
+          <QuickMemoSwitcher
+            open={quickSwitcherOpen}
+            query={quickSwitcherQuery}
+            repository={repository}
+            onOpenChange={(open) => {
+              setQuickSwitcherOpen(open);
+              if (!open) {
+                setQuickSwitcherQuery("");
+              }
+            }}
+            onQueryChange={setQuickSwitcherQuery}
+            onOpenMemo={handleOpenQuickSwitcherMemo}
+          />
+        </Suspense>
+      )}
 
       {memoDeleteConfirmation && (
         <MemoDeleteConfirmDialog
@@ -4096,12 +3919,14 @@ export const WorkspaceApp = ({
         />
       )}
       {appearanceNotebook && (
-        <NotebookAppearanceDialog key={appearanceNotebook.id} notebook={appearanceNotebook}
+        <Suspense fallback={<DeferredToolLoading />}>
+          <NotebookAppearanceDialog key={appearanceNotebook.id} notebook={appearanceNotebook}
           onCancel={() => setAppearanceNotebook(null)}
           onSubmit={async (appearance) => {
             await updateNotebookMutation.mutateAsync({ notebookId: appearanceNotebook.id, payload: appearance });
             setAppearanceNotebook(null);
           }} />
+        </Suspense>
       )}
       {notebookNameDialog && (
         <NotebookNameDialog
@@ -4190,12 +4015,30 @@ export const WorkspaceApp = ({
           onConfirm={() => resetDemoMutation.mutate()}
         />
       )}
-      <PluginPanelDialog
-        host={pluginHost}
-        panel={requestedPluginPanel?.panel ?? null}
-        options={requestedPluginPanel?.options}
-        onClose={() => setRequestedPluginPanel(null)}
-      />
+      {noteImportOpen && (
+        <Suspense fallback={null}>
+          <ThirdPartyImportDialog controller={noteImport} onOpenMemo={handleOpenPluginNote} />
+        </Suspense>
+      )}
+      {listShareMemoId && (
+        <Suspense fallback={<DeferredToolLoading />}>
+          <ShareMemoDialog
+            memoId={listShareMemoId}
+            open
+            onOpenChange={(open) => { if (!open) setListShareMemoId(null); }}
+          />
+        </Suspense>
+      )}
+      {requestedPluginPanel && (
+        <Suspense fallback={<DeferredToolLoading />}>
+          <PluginPanelDialog
+            host={pluginHost}
+            panel={requestedPluginPanel.panel}
+            options={requestedPluginPanel.options}
+            onClose={() => setRequestedPluginPanel(null)}
+          />
+        </Suspense>
+      )}
       {(visibleActivePane !== "editor" || showMobileSettingsNav) && !memoSelectionModeActive && (
         <MobileBottomNav
           activeItem={mobileBottomNavActive}

@@ -12,6 +12,7 @@ import { docToMarkdown, markdownToDoc } from "../packages/shared/src/index.ts";
 import { NoteImportSession, MemoryImportIndex } from "../packages/shared/src/note-import/index.ts";
 import { executeNoteImport } from "../apps/web/src/lib/note-import/execute.ts";
 import { convertImportEnml } from "../apps/web/src/lib/note-import/enml.ts";
+import { invalidImportResourceSize } from "../packages/shared/src/note-import/metadata.ts";
 
 const directories = [];
 const servers = [];
@@ -62,6 +63,437 @@ const target = async () => {
 };
 
 describe("native third-party import through the real API", () => {
+  test("a D1 size rejection of an Evernote note is a confirmed body-size failure", async () => {
+    const { client, db, intercept } = await target();
+    const path = "oversized.enex";
+    const enex = "<en-export><note><title>Oversized note</title><content><![CDATA[<en-note>Body</en-note>]]></content></note></en-export>";
+    const session = new NoteImportSession("evernote", [{ path, file: new File([enex], path) }], new MemoryImportIndex());
+    try {
+      await session.scan();
+      intercept((url, init) => {
+        if (init?.method !== "POST" || !new URL(url).pathname.endsWith("/imports/memos")) return;
+        const { externalId } = JSON.parse(init.body).items[0];
+        return Response.json({
+          created: 0, skipped: 0, failed: 1, wouldCreate: 0,
+          results: [{ externalId, status: "failed", error: "D1_ERROR: string or blob too big: SQLITE_TOOBIG" }],
+        });
+      });
+      const options = { reader: session, index: session.index, client, convertEnml: convertImportEnml };
+      expect(await executeNoteImport(options)).toMatchObject({
+        completed: 0, failed: 1, failure: { message: "noteBodyTooLarge", uncertain: false },
+      });
+      expect(db.query("SELECT COUNT(*) AS n FROM memos WHERE title = 'Oversized note'").get().n).toBe(0);
+    } finally { await session.close(); db.close(); }
+  });
+
+  test("Evernote long titles preserve their full text, Unicode, body and timestamps through retries", async () => {
+    const { client, db } = await target();
+    const titles = ["长".repeat(161), "a".repeat(159) + "😀完整标题 [原文](https://example.com)", "b".repeat(160)];
+    const enex = `<en-export>${titles.map(title => `<note><title>${title}</title><content><![CDATA[<en-note><div>Original body</div></en-note>]]></content><created>20200101T000000Z</created><updated>20200102T000000Z</updated><tag>原始标签</tag></note>`).join("")}</en-export>`;
+    const session = new NoteImportSession("evernote", [{ path: "titles.enex", file: new File([enex], "titles.enex") }], new MemoryImportIndex());
+    try {
+      expect(await session.scan()).toMatchObject({ notes: 3, errors: 0, warnings: 2 });
+      expect((await session.index.page("issue")).every(issue => issue.code === "titleShortened" && issue.severity === "warning")).toBe(true);
+      const options = { reader: session, index: session.index, client, convertEnml: convertImportEnml };
+      for (let attempt = 0; attempt < 2; attempt++) expect(await executeNoteImport(options)).toMatchObject({ completed: 3, failed: 0 });
+      const results = await session.index.page("result");
+      expect(results).toHaveLength(3);
+      for (const [i, result] of results.entries()) {
+        const { memo } = await client.getMemo(result.memo.id);
+        expect(memo.title).toBe(i === 0 ? "长".repeat(160) : i === 1 ? "a".repeat(159) : titles[i]);
+        expect(memo.contentMarkdown).toContain("Original body");
+        expect(memo.tags).toEqual(["原始标签"]);
+        expect(memo.createdAt).toBe("2020-01-01T00:00:00.000Z");
+        expect(memo.updatedAt).toBe("2020-01-02T00:00:00.000Z");
+        if (i < 2) expect(markdownToDoc(memo.contentMarkdown).content[0].content.map(node => node.text ?? "").join("")).toBe(titles[i]);
+        else expect(memo.contentMarkdown).toBe("Original body");
+      }
+    } finally { await session.close(); db.close(); }
+  });
+
+  test("Evernote unavailable attachments block by default and import with placeholders only after opt-in", async () => {
+    const { client, db } = await target();
+    const good = Buffer.from("original attachment bytes");
+    const hash = new Bun.CryptoHasher("md5").update(good).digest("hex");
+    const emptyHash = "d41d8cd98f00b204e9800998ecf8427e";
+    const missingHash = "f85b11346498e17633c05a41875f7605";
+    const enex = `<en-export><note><title>Broken export</title><content><![CDATA[<en-note><div>Before</div><en-media hash="${emptyHash}" type="image/png"/><div>Between</div><en-media hash="${missingHash}" type="image/png" alt="Missing scan"/><en-media hash="${hash}" type="application/pdf"/><div>After</div></en-note>]]></content><resource><data encoding="base64"></data><mime>image/png</mime><resource-attributes><file-name>empty [scan].png</file-name></resource-attributes></resource><resource><data encoding="base64">${good.toString("base64")}</data><mime>application/pdf</mime><resource-attributes><file-name>good.pdf</file-name></resource-attributes></resource></note><note><title>Following note</title><content><![CDATA[<en-note>Following body</en-note>]]></content></note></en-export>`;
+    const files = [{ path: "broken.enex", file: new File([enex], "broken.enex") }];
+    const strict = new NoteImportSession("evernote", files, new MemoryImportIndex());
+    const session = new NoteImportSession("evernote", files, new MemoryImportIndex(), crypto.randomUUID(), { skipInvalidEvernoteAttachments: true });
+    try {
+      expect(await strict.scan()).toMatchObject({ notes: 2, errors: 2 });
+      await expect(executeNoteImport({ reader: strict, index: strict.index, client, convertEnml: convertImportEnml })).rejects.toThrow("preflightErrors");
+      expect(await strict.index.count("result")).toBe(0);
+      expect(await session.scan()).toMatchObject({ notes: 2, resources: 1, errors: 0, warnings: 2 });
+      expect((await session.index.page("issue")).map(issue => issue.code).sort()).toEqual(["skippedMissingResource", "skippedResource"]);
+      const options = { reader: session, index: session.index, client, convertEnml: convertImportEnml };
+      for (let attempt = 0; attempt < 2; attempt++) expect(await executeNoteImport(options)).toMatchObject({ completed: 2, failed: 0, resources: 1 });
+      const [result, following] = await session.index.page("result");
+      const { memo } = await client.getMemo(result.memo.id);
+      expect(memo.contentMarkdown).toContain("Before");
+      expect(memo.contentMarkdown).toContain("Between");
+      expect(memo.contentMarkdown).toContain("After");
+      expect(memo.contentMarkdown).toContain("Attachment not imported:");
+      expect(memo.contentMarkdown).toContain(emptyHash);
+      expect(memo.contentMarkdown).toContain(missingHash);
+      expect(JSON.stringify(markdownToDoc(memo.contentMarkdown))).toContain("empty [scan].png");
+      expect(memo.contentMarkdown).not.toContain("evernote-resource:");
+      expect(await (await client.getResourceBlob(Object.values(result.urls)[0])).text()).toBe(good.toString());
+      expect((await client.getMemo(following.memo.id)).memo.contentMarkdown).toBe("Following body");
+      expect(await session.index.count("chunk")).toBe(0);
+      expect(await files[0].file.text()).toBe(enex);
+    } finally { await strict.close(); await session.close(); db.close(); }
+  });
+
+  test("attachment recovery uses the existing image and file upload boundaries", () => {
+    for (const [mimeType, maximum] of [["image/png", 100 * 1024 * 1024], ["application/pdf", 1024 * 1024 * 1024]]) {
+      expect(invalidImportResourceSize({ mimeType, byteSize: 0 })).toBe(true);
+      expect(invalidImportResourceSize({ mimeType, byteSize: maximum })).toBe(false);
+      expect(invalidImportResourceSize({ mimeType, byteSize: maximum + 1 })).toBe(true);
+    }
+  });
+
+  for (const kind of [null, "zip"]) test(`Obsidian ${kind ?? "directory"}: standalone attachments default on, keep folders and retry without duplicates`, async () => {
+    const { client, db } = await target();
+    const beforeNotes = db.query("SELECT COUNT(*) AS n FROM memos").get().n;
+    const beforeResources = db.query("SELECT COUNT(*) AS n FROM resources WHERE is_deleted = 0").get().n;
+    const files = [
+      { path: "Vault/note.md", file: new File(["![used](used.svg)"], "note.md") },
+      { path: "Vault/used.svg", file: new File(["<svg>used</svg>"], "used.svg") },
+      { path: "Vault/media/独立 [图](1).svg", file: new File(["<svg>standalone</svg>"], "独立 [图](1).svg") },
+      { path: "Vault/docs/paper.pdf", file: new File(["%PDF-1.4 test"], "paper.pdf") },
+      ...["Vault/.env.local", "Vault/.tools/secret.txt", "Vault/cache/old.pdf", "Vault/data.json", "Vault/config.yaml"].map(path => ({ path, file: new File(["excluded"], path.split("/").at(-1)) })),
+    ];
+    const session = new NoteImportSession("obsidian", kind ? await archive(files, kind) : files, new MemoryImportIndex());
+    try {
+      expect(await session.scan()).toMatchObject({ notes: 3, resources: 3, errors: 0, warnings: 0 });
+      for (let attempt = 0; attempt < 2; attempt++) {
+        expect(await executeNoteImport({ reader: session, index: session.index, client, convertEnml: convertImportEnml })).toMatchObject({ completed: 3, failed: 0 });
+      }
+      expect(db.query("SELECT COUNT(*) AS n FROM memos").get().n).toBe(beforeNotes + 3);
+      const results = await session.index.page("result");
+      for (const [path, image, content] of [["Vault/media/独立 [图](1).svg", true, "<svg>standalone</svg>"], ["Vault/docs/paper.pdf", false, "%PDF-1.4 test"]]) {
+        const result = results.find(item => item.path === path);
+        const { memo } = await client.getMemo(result.memo.id);
+        expect(memo.title).toBe(path.split("/").at(-1));
+        expect(memo.contentMarkdown.startsWith(image ? "![" : "[")).toBe(true);
+        expect(memo.contentMarkdown).toContain(result.urls[path]);
+        expect(await (await client.getResourceBlob(result.urls[path])).text()).toBe(content);
+        const { notebooks } = await client.listNotebooks();
+        const folder = notebooks.find(item => item.id === memo.notebookId);
+        expect(folder.name).toBe(path.split("/").at(-2));
+        expect(notebooks.find(item => item.id === folder.parentId).name).toBe("Vault");
+      }
+      expect(db.query("SELECT COUNT(*) AS n FROM resources WHERE is_deleted = 0").get().n).toBe(beforeResources + 3);
+    } finally { await session.close(); db.close(); }
+  });
+
+  test("Obsidian attachment-only exports import by default and can be excluded", async () => {
+    const [bundle] = await archive([{ path: "inside.txt", file: new File(["archive content"], "inside.txt") }], "zip");
+    const files = [
+      { path: "docs/paper.pdf", file: new File(["%PDF-1.4 test"], "paper.pdf") },
+      { path: "docs/bundle.zip", file: bundle.file, expandArchive: false },
+    ];
+    for (const enabled of [true, false]) {
+      const session = new NoteImportSession("obsidian", files, new MemoryImportIndex(), crypto.randomUUID(), { includeUnreferencedAttachments: enabled });
+      try {
+        expect(await session.scan()).toMatchObject({ notes: enabled ? 2 : 0, resources: enabled ? 2 : 0, errors: enabled ? 0 : 1 });
+        if (!enabled) expect(await session.index.page("issue")).toMatchObject([{ code: "noNotes" }]);
+      } finally { await session.close(); }
+    }
+  });
+
+  test("flomo ZIP uses unified retries, new-task duplicates and local timestamps", async () => {
+    const { client, db, intercept } = await target();
+    const memo = `<div class="memo"><div class="time">2024-02-29 12:34:56</div><div class="content"><p><strong>flomo body</strong></p><p>正文#旅行#工作 #项目/ #️⃣ https://example.com/#fragment</p></div><div class="files"><img src="file/a.png"><img src="file/v.mp4" alt="memo image"></div></div>`;
+    const files = await archive([
+      { path: "export/notes.html", file: new File([`<div class="memos">${memo}${memo}</div>`], "notes.html") },
+      { path: "export/file/a.png", file: new File(["image bytes"], "a.png") },
+      { path: "export/file/v.mp4", file: new File(["video bytes"], "v.mp4") },
+    ], "zip");
+    const session = new NoteImportSession("flomo", files, new MemoryImportIndex());
+    expect(await session.scan()).toMatchObject({ notes: 2, resources: 4, notebooks: 1, errors: 0 });
+    const notes = await session.index.page("note");
+    expect(notes[0].tags).toEqual(["旅行", "工作", "项目"]);
+    expect(notes[0].createdAt).toBe(new Date(2024, 1, 29, 12, 34, 56).toISOString());
+    let uploads = 0;
+    intercept((url, init) => {
+      if (init?.method === "POST" && new URL(url).pathname.endsWith("/resource-uploads") && ++uploads === 2) return new Response(JSON.stringify({ error: { code: "failure", message: "Controlled failure" } }), { status: 503, headers: { "Content-Type": "application/json" } });
+    });
+    const options = { reader: session, index: session.index, client, convertEnml: convertImportEnml };
+    expect(await executeNoteImport(options)).toMatchObject({ completed: 0, failed: 1 });
+    const [partial] = await session.index.page("result");
+    const countBeforeRetry = db.query("SELECT COUNT(*) AS n FROM memos").get().n;
+    expect(await executeNoteImport(options)).toMatchObject({ completed: 2, failed: 0, resources: 4 });
+    expect(db.query("SELECT COUNT(*) AS n FROM memos").get().n).toBe(countBeforeRetry + 1);
+    const saved = (await client.getMemo(partial.memo.id)).memo;
+    expect(saved.contentMarkdown).toContain("**flomo body**");
+    expect(saved.contentMarkdown).not.toContain("flomo-resource:");
+    expect(saved.contentMarkdown).toContain("[v.mp4]");
+    expect(saved.createdAt).toBe(notes[0].createdAt);
+    const fresh = new NoteImportSession("flomo", files, new MemoryImportIndex());
+    await fresh.scan();
+    expect(await executeNoteImport({ ...options, reader: fresh, index: fresh.index })).toMatchObject({ completed: 2, failed: 0 });
+    expect(db.query("SELECT COUNT(*) AS n FROM memos").get().n).toBe(countBeforeRetry + 3);
+    await fresh.close(); await session.close(); db.close();
+  });
+
+  test("flomo capability rejection happens before creating destination notebooks", async () => {
+    const { client, db, intercept } = await target();
+    const html = '<div class="memos"><div class="memo"><div class="time">2024-01-01 00:00:00</div><div class="content">one</div></div></div>';
+    const session = new NoteImportSession("flomo", [{ path: "notes.html", file: new File([html], "notes.html") }], new MemoryImportIndex());
+    await session.scan();
+    const before = db.query("SELECT COUNT(*) AS n FROM notebooks").get().n;
+    intercept(url => new URL(url).pathname.endsWith("/imports/capabilities") ? new Response(JSON.stringify({ protocolVersion: 1, formats: ["evernote", "obsidian", "joplin"] }), { headers: { "Content-Type": "application/json" } }) : undefined);
+    await expect(executeNoteImport({ reader: session, index: session.index, client, convertEnml: convertImportEnml })).rejects.toThrow("unsupportedImportServer");
+    expect(db.query("SELECT COUNT(*) AS n FROM notebooks").get().n).toBe(before);
+    await session.close(); db.close();
+  });
+
+  test("flomo inert conversion drops executable markup and unsafe link schemes", async () => {
+    const html = `<div class="memos"><div class="memo"><div class="time">2024-01-01 00:00:00</div><div class="content"><p>safe</p><script>attack()</script><iframe srcdoc="bad"></iframe><a href="data:text/html,attack">label</a><a href="java&#10;script:attack()">other</a></div></div></div>`;
+    const session = new NoteImportSession("flomo", [{ path: "notes.html", file: new File([html], "notes.html") }], new MemoryImportIndex());
+    expect((await session.scan()).errors).toBe(0);
+    const [note] = await session.index.page("note");
+    const doc = await session.readNote(note.key);
+    expect(doc.contentMarkdown).toContain("label");
+    expect(doc.contentMarkdown).not.toMatch(/attack|data:|script:|iframe/);
+    await session.close();
+  });
+
+  test("flomo preflight blocks all writes for missing resources or invalid dates", async () => {
+    const { client, db } = await target();
+    const before = db.query("SELECT COUNT(*) AS n FROM memos").get().n;
+    const html = `<div class="memos"><div class="memo"><div class="time">2024-02-30 12:00:00</div><div class="content">bad date</div></div><div class="memo"><div class="time">2024-02-29 12:00:00</div><div class="content">missing</div><div class="files"><img src="lost.png"></div></div></div>`;
+    const session = new NoteImportSession("flomo", [{ path: "notes.html", file: new File([html], "notes.html") }], new MemoryImportIndex());
+    expect((await session.scan()).errors).toBeGreaterThanOrEqual(2);
+    await expect(executeNoteImport({ reader: session, index: session.index, client, convertEnml: convertImportEnml })).rejects.toThrow("preflightErrors");
+    expect(db.query("SELECT COUNT(*) AS n FROM memos").get().n).toBe(before);
+    await session.close(); db.close();
+  });
+
+  for (const keepRoot of [true, false]) test(`generic Markdown imports reciprocal links and folders (keep root: ${keepRoot})`, async () => {
+    const { client, db } = await target();
+    const { notebook: targetNotebook } = await client.createNotebook({ name: "Migration" });
+    const files = [
+      ["A.md", "[计划][plan]\n\n[plan]: <项目 A/计划.markdown>"],
+      ["项目 A/计划.markdown", "[Back](../A.md)\n\n![图](assets/图%201.svg)\n\n[Missing](missing.pdf)"],
+      ["项目 B/计划.markdown", "Different note"],
+      ["assets/图 1.svg", '<svg xmlns="http://www.w3.org/2000/svg"><text>Root</text></svg>'],
+      ["项目 A/assets/图 1.svg", '<svg xmlns="http://www.w3.org/2000/svg"><text>Local</text></svg>'],
+    ].map(([path, content]) => ({ path, file: new File([content], path.split("/").at(-1)), expandArchive: false }));
+    const session = new NoteImportSession("markdown", files, new MemoryImportIndex(), crypto.randomUUID(), { markdownRootName: keepRoot ? "资料" : undefined });
+    const before = db.query("SELECT COUNT(*) AS n FROM memos").get().n;
+    expect(await session.scan()).toMatchObject({ notes: 3, notebooks: keepRoot ? 3 : 2, resources: 1, errors: 0 });
+    expect(await session.index.page("issue")).toContainEqual(expect.objectContaining({ code: "missingAttachment", path: "项目 A/计划.markdown", detail: "missing.pdf" }));
+    expect(db.query("SELECT COUNT(*) AS n FROM memos").get().n).toBe(before);
+    const options = { reader: session, index: session.index, client, parentId: targetNotebook.id, convertEnml: convertImportEnml };
+    expect(await executeNoteImport(options)).toMatchObject({ completed: 3, resources: 1, failed: 0 });
+    const states = new Map((await session.index.page("result")).map(state => [state.path, state]));
+    const a = states.get("A.md");
+    const b = states.get("项目 A/计划.markdown");
+    expect((await client.getMemo(a.memo.id)).memo.contentMarkdown).toContain(`#memo=${b.memo.id}`);
+    const linked = (await client.getMemo(b.memo.id)).memo;
+    expect(linked.contentMarkdown).toContain(`[Back](#memo=${a.memo.id})`);
+    expect(linked.contentMarkdown).toContain("[Missing](missing.pdf)");
+    expect(await (await client.getResourceBlob(b.urls["项目 A/assets/图 1.svg"])).text()).toContain("Local");
+    const { notebooks } = await client.listNotebooks();
+    const newRoot = keepRoot ? notebooks.find(nb => nb.name === "资料" && nb.parentId === targetNotebook.id) : targetNotebook;
+    expect(a.memo.notebookId).toBe(newRoot.id);
+    expect(notebooks.find(nb => nb.id === b.memo.notebookId)).toMatchObject({ name: "项目 A", parentId: newRoot.id });
+    expect(await executeNoteImport(options)).toMatchObject({ completed: 3, resources: 1, failed: 0 });
+    expect(db.query("SELECT COUNT(*) AS n FROM memos").get().n).toBe(before + 3);
+    await session.close(); db.close();
+  });
+
+  test("generic Markdown imports local HTML images and reports missing ones", async () => {
+    const { client, db } = await target();
+    const { notebook } = await client.createNotebook({ name: "Destination" });
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg"><text>Imported</text></svg>';
+    const remote = '<img src="https://example.com/remote.svg" data-image-align="center" width="50%">';
+    const code = '```html\n<img src="assets/example.svg">\n```';
+    const body = [
+      '<img src="assets/picture.svg" alt="Picture" width="400">',
+      '<img src="assets/missing.svg" alt="Missing">',
+      remote,
+      code,
+    ].join("\n\n");
+    const files = [
+      { path: "A.md", file: new File([body], "A.md") },
+      { path: "assets/picture.svg", file: new File([svg], "picture.svg") },
+    ];
+    const session = new NoteImportSession("markdown", files, new MemoryImportIndex());
+    expect(await session.scan()).toMatchObject({ notes: 1, resources: 1, warnings: 1, errors: 0 });
+    expect(await session.index.page("issue")).toContainEqual(expect.objectContaining({
+      code: "missingAttachment", path: "A.md", detail: "assets/missing.svg",
+    }));
+    const result = await executeNoteImport({ reader: session, index: session.index, client, parentId: notebook.id, convertEnml: convertImportEnml });
+    expect(result).toMatchObject({ completed: 1, resources: 1, failed: 0 });
+    const [state] = await session.index.page("result");
+    const { memo } = await client.getMemo(state.memo.id);
+    const imageUrl = state.urls["assets/picture.svg"];
+    expect(memo.contentMarkdown).toContain(`![Picture](${imageUrl})`);
+    expect(memo.contentMarkdown).toContain("![Missing](assets/missing.svg)");
+    expect(memo.contentMarkdown).toContain(remote);
+    expect(memo.contentMarkdown).toContain(code);
+    expect(await (await client.getResourceBlob(imageUrl)).text()).toBe(svg);
+    await session.close(); db.close();
+  });
+
+  test("generic Markdown can reuse preflight after cancellation before any write and deletion of the destination", async () => {
+    const { client, db } = await target();
+    const { notebook: original } = await client.createNotebook({ name: "Original destination" });
+    const { notebook: replacement } = await client.createNotebook({ name: "Replacement destination" });
+    const session = new NoteImportSession("markdown", [{ path: "A.md", file: new File(["Body"], "A.md") }], new MemoryImportIndex(), crypto.randomUUID(), { markdownRootName: "Selected folder" });
+    expect(await session.scan()).toMatchObject({ notes: 1, notebooks: 1, errors: 0 });
+    const options = { reader: session, index: session.index, client, parentId: original.id, convertEnml: convertImportEnml };
+    const abort = new AbortController();
+    expect(await executeNoteImport({
+      ...options, signal: abort.signal,
+      pauseSync: async () => { abort.abort(); return () => {}; },
+    })).toMatchObject({ cancelled: true, completed: 0, failed: 0 });
+    await client.deleteNotebook(original.id);
+    await expect(executeNoteImport(options)).rejects.toThrow("missingParent");
+    expect(await session.index.count("folderResult")).toBe(0);
+    expect(await session.index.count("result")).toBe(0);
+    expect((await client.listNotebooks()).notebooks.some(notebook => notebook.name === "Selected folder")).toBe(false);
+    expect(await executeNoteImport({ ...options, parentId: replacement.id })).toMatchObject({ completed: 1, failed: 0 });
+    expect((await client.listNotebooks()).notebooks).toContainEqual(expect.objectContaining({ name: "Selected folder", parentId: replacement.id }));
+    await session.close(); db.close();
+  });
+
+  for (const keepRoot of [false, true]) test(`generic Markdown retains the destination after a write (keep root: ${keepRoot})`, async () => {
+    const { client, db, intercept } = await target();
+    const { notebook: original } = await client.createNotebook({ name: "Original destination" });
+    const { notebook: replacement } = await client.createNotebook({ name: "Replacement destination" });
+    const session = new NoteImportSession("markdown", [{ path: "A.md", file: new File(["Body"], "A.md") }], new MemoryImportIndex(), crypto.randomUUID(), { markdownRootName: keepRoot ? "Selected folder" : undefined });
+    await session.scan();
+    intercept(async (url, init) => {
+      if (!new URL(url).pathname.endsWith("/imports/memos")) return fetch(url, init);
+      if (keepRoot) return new Response(null, { status: 503 });
+      await fetch(url, init);
+      throw new TypeError("Controlled lost creation response");
+    });
+    const options = { reader: session, index: session.index, client, parentId: original.id, convertEnml: convertImportEnml };
+    expect(await executeNoteImport(options)).toMatchObject({ completed: 0, failed: 1 });
+    expect(await session.index.count("result")).toBe(0);
+    intercept(null);
+    await expect(executeNoteImport({ ...options, parentId: replacement.id })).rejects.toThrow("destinationChanged");
+    expect(await executeNoteImport(options)).toMatchObject({ completed: 1, failed: 0 });
+    const [state] = await session.index.page("result");
+    const { notebooks } = await client.listNotebooks();
+    expect(state.memo.notebookId).toBe(keepRoot ? notebooks.find(notebook => notebook.name === "Selected folder" && notebook.parentId === original.id)?.id : original.id);
+    await session.close(); db.close();
+  });
+
+  test("generic Markdown repairs forward links after a target fails and is retried", async () => {
+    const { client, db, intercept } = await target();
+    const { notebook } = await client.createNotebook({ name: "Destination" });
+    const files = [["A.md", "[Second](B.md)"], ["B.md", "[First](A.md)"]]
+      .map(([path, content]) => ({ path, file: new File([content], path) }));
+    const session = new NoteImportSession("markdown", files, new MemoryImportIndex());
+    expect(await session.scan()).toMatchObject({ notes: 2, notebooks: 0, errors: 0 });
+    const options = { reader: session, index: session.index, client, parentId: notebook.id, convertEnml: convertImportEnml };
+    intercept((url, init) => new URL(url).pathname.endsWith("/imports/memos") && JSON.parse(init.body).items[0].title === "B"
+      ? new Response(null, { status: 503 })
+      : undefined);
+    expect(await executeNoteImport(options)).toMatchObject({ failed: 1 });
+    const [original] = await session.index.page("result");
+    expect((await client.getMemo(original.memo.id)).memo.contentMarkdown).toContain("[Second](B.md)");
+    intercept(null);
+    expect(await executeNoteImport(options)).toMatchObject({ completed: 2, failed: 0 });
+    const [a, b] = await session.index.page("result");
+    expect(a.memo.id).toBe(original.memo.id);
+    expect((await client.getMemo(a.memo.id)).memo.contentMarkdown).toContain(`[Second](#memo=${b.memo.id})`);
+    expect((await client.getMemo(b.memo.id)).memo.contentMarkdown).toContain(`[First](#memo=${a.memo.id})`);
+    await session.close(); db.close();
+  });
+
+  test("generic Markdown reports an unsupported server before creating the source folder", async () => {
+    const { client, db, intercept } = await target();
+    const files = [{ path: "Single.md", file: new File(["Body"], "Single.md") }];
+    const session = new NoteImportSession("markdown", files, new MemoryImportIndex(), crypto.randomUUID(), { markdownRootName: "Unwritten" });
+    expect(await session.scan()).toMatchObject({ notes: 1, notebooks: 1, errors: 0 });
+    const notebooks = (await client.listNotebooks()).notebooks.length;
+    intercept(url => new URL(url).pathname.endsWith("/imports/capabilities")
+      ? Response.json({ protocolVersion: 1, formats: ["obsidian"] })
+      : undefined);
+    await expect(executeNoteImport({ reader: session, index: session.index, client, convertEnml: convertImportEnml })).rejects.toThrow("unsupportedImportServer");
+    expect((await client.listNotebooks()).notebooks).toHaveLength(notebooks);
+    expect((await session.index.page("result")).length).toBe(0);
+    await session.close(); db.close();
+  });
+
+  test("generic Markdown preserves a concurrent edit and connects other imported notes", async () => {
+    const { client, db, intercept } = await target();
+    const { notebook } = await client.createNotebook({ name: "Destination" });
+    const files = [["A.md", "[Second](B.md)"], ["B.md", "Target"], ["C.md", "[Second](B.md)"]].map(
+      ([path, content]) => ({ path, file: new File([content], path) }),
+    );
+    const session = new NoteImportSession("markdown", files, new MemoryImportIndex());
+    await session.scan();
+    let changed = false;
+    intercept(async (url, init) => {
+      if (!changed && init?.method === "PATCH" && /\/memos\/[^/]+$/.test(new URL(url).pathname)) {
+        changed = true;
+        const id = new URL(url).pathname.split("/").at(-1);
+        const { memo } = await client.getMemo(id);
+        const { editSession } = await client.createMemoEditSession(id);
+        await client.updateMemo(id, { contentMarkdown: "Human edit", expectedRevision: memo.revision, expectedContentHash: memo.contentHash, editSessionId: editSession.id });
+      }
+      return fetch(url, init);
+    });
+    const opts = { reader: session, index: session.index, client, parentId: notebook.id, convertEnml: convertImportEnml };
+    expect(await executeNoteImport(opts)).toMatchObject({ completed: 2, failed: 1, failure: { message: "importConflict" } });
+    const [a, b, c] = await session.index.page("result");
+    expect((await client.getMemo(a.memo.id)).memo.contentMarkdown).toBe("Human edit");
+    expect((await client.getMemo(c.memo.id)).memo.contentMarkdown).toBe(`[Second](#memo=${b.memo.id})`);
+    await session.close(); db.close();
+  });
+
+  test("generic Markdown reconciles a committed link update after the response is lost", async () => {
+    const { client, db, intercept } = await target();
+    const { notebook } = await client.createNotebook({ name: "Destination" });
+    const files = [["A.md", "[Second](B.md)"], ["B.md", "Target"]].map(
+      ([path, content]) => ({ path, file: new File([content], path) }),
+    );
+    const session = new NoteImportSession("markdown", files, new MemoryImportIndex());
+    await session.scan();
+    let linkWrites = 0;
+    intercept(async (url, init) => {
+      const response = await fetch(url, init);
+      if (init?.method === "PATCH" && /\/memos\/[^/]+$/.test(new URL(url).pathname) && ++linkWrites === 1) {
+        throw new TypeError("Controlled lost response");
+      }
+      return response;
+    });
+    const opts = { reader: session, index: session.index, client, parentId: notebook.id, convertEnml: convertImportEnml };
+    expect(await executeNoteImport(opts)).toMatchObject({ failed: 1, failure: { uncertain: true } });
+    expect(await executeNoteImport(opts)).toMatchObject({ completed: 2, failed: 0 });
+    const [a, b] = await session.index.page("result");
+    expect((await client.getMemo(a.memo.id)).memo.contentMarkdown).toBe(`[Second](#memo=${b.memo.id})`);
+    expect(linkWrites).toBe(1);
+    await session.close(); db.close();
+  });
+
+  for (const unreferencedName of ["markdown:destinationRequired", "note:asset.txt"]) {
+    test(`generic Markdown treats ${unreferencedName} as a source filename`, async () => {
+      const { client, db } = await target();
+      const { notebook } = await client.createNotebook({ name: "Destination" });
+      const files = [["A.md", "[Attachment](asset.txt)"], ["asset.txt", "real attachment"], [unreferencedName, "unreferenced"]].map(
+        ([path, content]) => ({ path, file: new File([content], path) }),
+      );
+      const session = new NoteImportSession("markdown", files, new MemoryImportIndex());
+      expect(await session.scan()).toMatchObject({ notes: 1, resources: 1, errors: 0 });
+      const opts = { reader: session, index: session.index, client, parentId: notebook.id, convertEnml: convertImportEnml };
+      expect(await executeNoteImport(opts)).toMatchObject({ completed: 1, resources: 1, failed: 0 });
+      const [result] = await session.index.page("result");
+      expect(await (await client.getResourceBlob(result.urls["asset.txt"])).text()).toBe("real attachment");
+      await session.close(); db.close();
+    });
+  }
+
   test("imports growing notebooks without recounting previously imported notes", async () => {
     for (const count of [64, 256]) {
       const { client, env } = await target();
@@ -393,7 +825,7 @@ describe("native third-party import through the real API", () => {
     });
     const options = { reader: session, index: session.index, client, convertEnml: convertImportEnml };
     const first = await executeNoteImport(options);
-    if (format === "obsidian") expect(first).toMatchObject({ completed: 0, failed: 1 });
+    if (format === "obsidian") expect(first).toMatchObject({ completed: 0, failed: 1, failure: { uncertain: true } });
     else expect(first).toMatchObject({ completed: 1, failed: 0 });
     expect(await executeNoteImport(options)).toMatchObject({ completed: 1, failed: 0 });
     const [state] = await session.index.page("result");
@@ -728,7 +1160,7 @@ describe("native third-party import through the real API", () => {
       { path: "assets/diagram.svg", file: new File(['<svg xmlns="http://www.w3.org/2000/svg"><text>ROOT</text></svg>'], "diagram.svg") },
       { path: "notes/assets/diagram.svg", file: new File(['<svg xmlns="http://www.w3.org/2000/svg"><text>LOCAL</text></svg>'], "diagram.svg") },
       { path: "100% ready.svg", file: new File(['<svg xmlns="http://www.w3.org/2000/svg"><text>Percent</text></svg>'], "100% ready.svg") },
-    ], new MemoryImportIndex());
+    ], new MemoryImportIndex(), crypto.randomUUID(), { includeUnreferencedAttachments: false });
     expect(await session.scan()).toMatchObject({ errors: 0, notes: 1, resources: 2 });
     expect(await executeNoteImport({ reader: session, index: session.index, client, convertEnml: convertImportEnml })).toMatchObject({ completed: 1, resources: 2 });
     const [state] = await session.index.page("result");

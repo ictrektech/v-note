@@ -3,7 +3,7 @@
     <img src="assets/brand/edgeever-icon.svg" alt="Logo EdgeEver" width="48" align="absmiddle" /> EdgeEver
   </h1>
   <p>
-    <b>Natywna dla AI baza wiedzy oraz alternatywa dla Evernote/Obsidian. Błyskawiczna synchronizacja na wszystkich platformach, bogate notatki (tabele, mapy myśli, diagramy, plakaty), web clipper i MCP. W 100% bezpłatnie na Cloudflare lub przez Docker.</b>
+    <b>Natywna dla AI aplikacja do notatek oraz alternatywa dla Evernote/Obsidian. Błyskawiczna synchronizacja na wszystkich platformach, bogate notatki (tabele, mapy myśli, diagramy, plakaty), web clipper i MCP. W 100% bezpłatnie na Cloudflare lub przez Docker.</b>
   </p>
   <p>
     <a href="https://github.com/tianma-if/edgeever/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/edgeever?style=social" alt="Gwiazdki na GitHubie" /></a>
@@ -13,6 +13,9 @@
     <a href="https://www.producthunt.com/products/edgeever?utm_source=other&utm_medium=social"><img src="https://img.shields.io/badge/Product%20Hunt-ea532a?style=social&logo=product-hunt" alt="Product Hunt" /></a>
     <a href="https://hellogithub.com/repository/tianma-if/edgeever" target="_blank"><img src="https://api.hellogithub.com/v1/widgets/recommend.svg?rid=150fee4403f6433880bda91e9576ac06&claim_uid=TWNAjisURpnhL1l&theme=small" alt="Wyróżnienie HelloGitHub" /></a>
     <a href="#wsparcie-projektu"><img src="https://img.shields.io/badge/Sponsor-EdgeEver-ea4aaa?logo=github-sponsors" alt="Wsparcie projektu" /></a>
+  </p>
+  <p>
+    <a href="https://trendshift.io/repositories/82131" target="_blank"><img src="https://trendshift.io/api/badge/repositories/82131" alt="tianma-if/edgeever | Trendshift" width="250" height="55" /></a>
   </p>
   <p>
     <a href="README.zh-CN.md">简体中文</a> | <a href="README.zh-TW.md">繁體中文</a> | <a href="README.md">English</a> | <a href="README.es.md">Español</a> | <a href="README.de.md">Deutsch</a> | <a href="README.fr.md">Français</a> | <a href="README.ja.md">日本語</a> | <b>Polski</b> | <a href="README.ru.md">Русский</a>
@@ -26,7 +29,7 @@
     <a href="docs/note-migration-guide.en-US.md">📥 Migracja notatek</a>
   </p>
   <p align="center">
-    <img src="assets/readme/edgeever-hero-v6.png" alt="Podgląd przestrzeni roboczej EdgeEver" width="800" />
+    <img src="assets/readme/edgeever-hero-v8-en.png" alt="Podgląd przestrzeni roboczej EdgeEver" width="800" />
   </p>
 </div>
 
@@ -42,10 +45,10 @@ EdgeEver to nowoczesna, otwartoźródłowa przestrzeń do notatek i zarządzania
 Wielu użytkowników **aplikacji do notatek i osobistych baz wiedzy** szuka po prostu **niezawodnej, otwartej i szybkiej** osobistej bazy wiedzy. Popularne rozwiązania mają jednak swoje ograniczenia:
 
 * **Evernote**: Oferuje najpłynniejszą i najbardziej bezproblemową synchronizację w chmurze między wieloma urządzeniami. Z czasem stało się jednak rozbudowanym komercyjnym pakietem: przybyło reklam i dodatków, wzrosło zużycie zasobów, ograniczono darmowy plan, a zaawansowane funkcje AI są kosztowne. Trudno też połączyć je z samodzielnie hostowanymi usługami i prywatnymi procesami AI.
-* **Obsidian**: Pliki są otwarte, ale sam program ma zamknięty kod. Oficjalna synchronizacja jest płatna, a konfiguracja innych metod wymaga pracy. Przy tysiącach notatek lub wielu wtyczkach skanowanie lokalnych plików spowalnia uruchamianie i wyszukiwanie. Obrazy i załączniki powiększają magazyn, utrudniają synchronizację mobilną i mogą pozostawać po usunięciu notatek.
+* **Obsidian**: Otwarte pliki Markdown, lecz zamknięty kod rdzenia. Oficjalna synchronizacja wymaga stałej subskrypcji zależnej od pojemności i liczby skarbców, a rozwiązania zewnętrzne (iCloud, WebDAV, Git itp.) są żmudne i podatne na konflikty; ograniczona mechaniką synchronizacji lokalnych katalogów oraz restrykcjami tła na urządzeniach mobilnych, trudno jej dorównać płynności chmurowych aplikacji do notatek (brak też pełnej wersji webowej). Lokalne skanowanie powoduje wyraźne spowolnienia przy zimnym starcie i wyszukiwaniu przy tysiącach notatek lub wielu wtyczkach, a przechowywanie załączników razem z tekstem powiększa skarbiec, spowalnia synchronizację mobilną i zostawia osierocone pliki. W połączeniu z interfejsem przypominającym IDE i progiem wejścia związanym z dobieraniem wtyczek jest to rozwiązanie zbyt ciężkie do szybkiego, bezproblemowego notowania w dowolnym miejscu.
 * **Joplin**: Zasłużona, otwartoźródłowa aplikacja z układem trzech paneli, jednak jej interfejs i wygoda edycji sprawiają wrażenie zatrzymanych kilkanaście lat temu, bez nowoczesnej lekkości i dopracowania. Szybka oficjalna synchronizacja (Joplin Cloud) wymaga płatnej subskrypcji; darmowa synchronizacja przez WebDAV lub dyski chmurowe odpytuje pliki pojedynczo i zwalnia na urządzeniach mobilnych wraz ze wzrostem liczby notatek i załączników, natomiast własny Joplin Server wymaga utrzymywania serwera bez darmowej opcji serverless. Brakuje też pełnej przestrzeni roboczej w przeglądarce oraz natywnej obsługi agentów AI (MCP/ACP).
 * **Memos i notatki strumieniowe**: Są proste, ale interfejs przypominający oś czasu różni się od uporządkowanej pracy w trzech panelach.
-* **SiYuan i systemy oparte na blokach**: Oferują wiele funkcji i własny hosting, lecz szczegółowa struktura bloków utrudnia szybkie zapisywanie myśli i pisanie dłuższego tekstu. Brakuje im również bezpłatnego wdrożenia bezserwerowego, a synchronizacja między urządzeniami wymaga płatnej subskrypcji lub dodatkowo płatnego dostępu do S3/WebDAV.
+* **SiYuan i systemy oparte na blokach**: Oferują wiele funkcji i własny hosting, jednak ich interfejs oraz interakcja przypominają bardziej rozbudowane bazy wiedzy w stylu Obsidiana niż intuicyjny układ trzech paneli znany z tradycyjnych komercyjnych notatników chmurowych, a szczegółowa struktura bloków dodatkowo utrudnia szybkie zapisywanie myśli i pisanie dłuższego tekstu. Brakuje im również bezpłatnego wdrożenia bezserwerowego, a synchronizacja między urządzeniami wymaga płatnej subskrypcji lub dodatkowo płatnego dostępu do S3/WebDAV.
 
 **EdgeEver wypełnia tę lukę**: cały stos ma otwarty kod, zapewniając w pełni **płynną, błyskawiczną synchronizację w chmurze o niskim opóźnieniu między wieloma urządzeniami** oraz pełną swobodę bezpłatnego hostingu. Zachowuje znany układ trzech paneli, działa sprawnie nawet przy ponad 10 000 notatek i oferuje natywną współpracę z agentami AI oraz możliwość bezpłatnego wdrożenia.
 
@@ -77,22 +80,27 @@ Publiczne demo resetuje się codziennie o 3:00 czasu chińskiego (UTC+8) i przyw
   <a href="https://addons.mozilla.org/firefox/addon/edgeever-web-clipper/"><img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/firefox/firefox.svg" alt="Zainstaluj EdgeEver Web Clipper w Firefoxie" width="36" height="36" /></a>
 </p>
 
-- Przekształca artykuły w przejrzysty Markdown lub zapisuje zaznaczony tekst i obrazy bezpośrednio w Twojej instancji.
-- Głębokie, ustrukturyzowane zapisywanie treści z ponad 20 platform: społecznościowych (X, Xiaohongshu, WeChat, Jike, Douban, Threads, Bluesky), serwisów czytelniczych i technicznych (Zhihu, Reddit, GitHub, V2EX, Hacker News, Medium, Substack) oraz wideo i podcastów (Bilibili, YouTube, Xiaoyuzhou).
+- Przekształca artykuły w przejrzysty Markdown, zapisuje zaznaczony tekst i obrazy lub przechwytuje wybrane obszary stron bezpośrednio w Twojej instancji.
+- Głębokie, ustrukturyzowane zapisywanie treści z ponad 20 platform: społecznościowych (X, Xiaohongshu, Instagram, WeChat, Jike, Douban, Threads, Bluesky), serwisów czytelniczych i technicznych (Zhihu, Reddit, GitHub, V2EX, Hacker News, Medium, Substack) oraz wideo i podcastów (Bilibili, YouTube, Xiaoyuzhou).
 
 <a id="features"></a>
 ## Macierz funkcji i zastosowań
 
-Wszechstronny obszar roboczy łączący zbieranie inspiracji, głębokie tworzenie i gromadzenie wiedzy (👉 **[Zobacz wszystkie 19 scenariuszy ze zrzutami ekranu](docs/best-practices.md)**):
+Wszechstronny obszar roboczy łączący zbieranie inspiracji, głębokie tworzenie i gromadzenie wiedzy (👉 **[Zobacz wszystkie 20 scenariuszy ze zrzutami ekranu](docs/best-practices.md)**):
 
-| Moduł | Funkcje podstawowe | Funkcje zaawansowane |
-| :--- | :--- | :--- |
-| **Pisanie i edycja** | • Klasyczny układ z 3 panelami i regulowaną szerokością<br>• Płynne przełączanie między edytorem wizualnym (WYSIWYG) a kodem Markdown<br>• Podświetlanie składni, wzory matematyczne, listy zadań i tryb skupienia<br>• Błyskawiczny automatyczny zapis, natychmiastowa synchronizacja na wielu urządzeniach i historia zmian | • **Natywne notatki plakatowe**: Układy kart graficznych na płótnie, szybka edycja dwuklikiem<br>• **Formatowanie dla WeChat Official Account**: Kopiowanie ze stylami inline bezpośrednio do newsletterów/blogów<br>• **Eksport grafik i dokumentów**: Estetyczne szablony, awatary monogramowe; eksport do MD, HTML i PDF |
-| **Organizacja i wyszukiwanie** | • Nieograniczone zagnieżdżanie notatników i drzewo folderów<br>• System tagów, sortowanie przeciąganiem, łączenie i przenoszenie notatek<br>• Błyskawiczne wyszukiwanie pełnotekstowe z filtrami | • **Samodzielna publikacja bazy wiedzy**: Publikuj całe notatniki jako statyczne strony dokumentacji z nawigacją i ochroną hasłem<br>• Wiele odizolowanych przestrzeni użytkowników |
-| **Zapisywanie i załączniki** | • Obsługa załączników dowolnego formatu (PDF, Office, wideo, archiwa)<br>• Precyzyjne wycinanie tekstu i obrazów ze stron w rozszerzeniu przeglądarki<br>• Udostępnianie systemowe w telefonie do zapisu zdjęć i artykułów | • **Ustrukturyzowane zapisywanie z wielu platform**: Dostosowane do Xiaohongshu, X (Twittera), Zhihu, Reddita, GitHuba, YouTube i 20+ serwisów<br>• **Archiwizacja rozmów WeChat**: Import całych rozmów na macOS ze znacznikami czasu, cytatami, emotikonami i załącznikami<br>• **Cicha kompresja obrazów**: Zmniejszenie rozmiaru o 50–90%; strumieniowe przesyłanie plików do 1 GiB |
-| **Dane i wizualizacje** | • Natywna edycja tabel i renderowanie tabel Markdown<br>• Natywne diagramy Mermaid (schematy blokowe, sekwencje, architektura) | • **Wielowymiarowe tabele AI**: Tworzenie tabel biznesowych z promptu (z tagami, datami i polami wyboru)<br>• **Publiczne formularze zbierania danych**: Udostępnianie formularzy bez logowania i zapis odpowiedzi w czasie rzeczywistym<br>• **Generowanie infografik i map myśli przez AI**: Osi czasu, porównania, macierze i mapy myśli |
-| **AI i ekosystem** | • Asystent AI w panelu bocznym do streszczeń, korekty, tłumaczeń i redakcji<br>• Własne klucze API (BYOK): zgodność z OpenAI, Claude, Gemini i serwerami proxy | • **Protokoły MCP i ACP**: Wbudowany MCP do odczytu/zapisu przez agentów zewnętrznych; ACP w aplikacji desktopowej do współpracy z lokalnymi agentami, takimi jak Codex, Claude Code i CodeBuddy<br>• **Inteligentne podsumowania RSS AI**: Agregacja źródeł, filtrowanie szumu i generowanie zwięzłych podsumowań<br>• API tworzenia wtyczek do rozbudowy funkcji |
-| **Synchronizacja i fundament** | • Natychmiastowa synchronizacja bez opóźnień na komputerach, telefonach i w sieci bez limitu urządzeń<br>• Oficjalne aplikacje na Web, macOS, Windows, Linux, iOS i Android<br>• Architektura offline-first i kolejka synchronizacji: płynne pisanie bez sieci, automatyczna synchronizacja po połączeniu<br>• Standardowa baza SQLite, bezstratny eksport/import archiwów ZIP i Markdown | • **Zero kosztów serwera na zawsze**: 100% działania w darmowym planie Cloudflare (~150 tys. notatek i ~50 tys. obrazów)<br>• **Elastyczny hosting Docker**: Wdrożenie na VPS, NAS lub domowym serwerze dla milionów notatek z natychmiastową synchronizacją<br>• Ochrona serwera przed atakami brute-force i bezpieczna izolacja |
+| Moduł | Kluczowe możliwości i funkcje |
+| :--- | :--- |
+| **Pisanie, porządkowanie i wyszukiwanie** | • **Imersyjny edytor dwutrybowy**: Układ 3 paneli z regulowaną szerokością, natychmiastowe przełączanie między edytorem wizualnym (WYSIWYG) a Markdownem, wbudowana galeria szablonów, wzory matematyczne i chemiczne, podświetlanie składni, zapamiętywanie zwijania konspektu oraz historia zmian<br>• **Własna typografia i personalizacja**: Dostosowuj okładki, nawigację po rozdziałach, palety kolorów tekstu, ramki obrazów typu Polaroid i odstępy dla notatnika lub pojedynczej notatki<br>• **Nieskończona hierarchia i wyszukiwanie w milisekundach**: Drzewa folderów bez limitu głębokości, tagi, sortowanie przeciąganiem, grupowe łączenie i przenoszenie notatek oraz natychmiastowe wyszukiwanie pełnotekstowe z filtrami historii<br>• **Duże załączniki i natywna edycja z autozapisem**: Podgląd dokumentów PDF i Word bezpośrednio w notatce; otwieranie załączników (Word, Excel, PDF itp.) w natywnych aplikacjach na desktopie z automatycznym zapisem zmian z powrotem do notatki; kompresja obrazów o 50–90% po stronie klienta oraz strumieniowe przesyłanie plików do 1 GiB |
+| **Bogate notatki multimodalne i wizualizacje** | • **Wielowymiarowe tabele AI i formularze publiczne**: Tworzenie baz danych z promptu z nazwanymi widokami, wielowarunkowym filtrowaniem, sortowaniem po wielu polach i klikalnymi linkami w komórkach; publikowanie formularzy zbierania danych bez logowania jednym kliknięciem<br>• **Mapy myśli i diagramy architektury AI**: Interaktywne mapy myśli oraz diagramy Mermaid na żywo (schematy blokowe, sekwencji i architektury) generowane w rozmowie z AI<br>• **Infografiki AI**: Konwersacyjne generowanie jednym kliknięciem osi czasu, macierzy porównawczych, wykresów ćwiartkowych i kart wizualnych<br>• **Natywne notatki plakatowe na płótnie**: Wbudowany format wizualnych kart na płótnie edytowanych dwuklikiem do tworzenia okładek i grafik społecznościowych |
+| **Wszechkanałowe zbieranie i migracja** | • **Web Clipper i 20+ platform**: Wyodrębnianie artykułów, wycinanie zaznaczeń tekstu/obrazów lub obszarów stron; dedykowane parsery dla Xiaohongshu, X, Instagrama, Zhihu, Reddita, GitHuba, YouTube, Bilibili i innych<br>• **Udostępnianie mobilne i szybkie zrzuty ekranu**: Zapisuj zdjęcia i artykuły z menu udostępniania w telefonie; przechwytuj wybrane obszary ekranu na desktopie skrótem globalnym wprost do notatki<br>• **Archiwizacja rozmów WeChat**: Importuj połączone rozmowy WeChat na telefonie lub komputerze jednym kliknięciem ze znacznikami czasu, cytatami, emotikonami i multimediami<br>• **Migracja jednym kliknięciem z innych aplikacji**: Natywny import przez GUI z Evernote, Obsidian, Notion, SiYuan, flomo, Joplin oraz folderów Markdown z zachowaniem struktury i załączników |
+| **Stylowa publikacja i udostępnianie wiedzy** | • **Samodzielne witryny bazy wiedzy**: Publikuj całe notatniki jednym kliknięciem jako samodzielne statyczne strony z nawigacją drzewiastą i opcjonalną ochroną hasłem<br>• **Linki udostępniania pojedynczych notatek**: Udostępniaj notatki z własnym adresem, hasłem, datą wygaśnięcia, licznikiem wyświetleń, zwijanym konspektem, kodem QR i linkiem Raw Markdown<br>• **Kopiuj jako tekst sformatowany**: Zachowuje formatowanie i obrazy do bezpośredniego wklejenia w WeChat, Substack, Medium, na blogi i do innych edytorów<br>• **Eksport długich grafik i wielu formatów**: Dopracowane szablony długich grafik i awatary monogramowe; eksport do obrazów wysokiej rozdzielczości, kart kodu, MD, HTML i PDF |
+| **AI i współpraca z agentami** | • **Towarzyszący asystent AI i BYOK**: AI w panelu bocznym do streszczeń, korekty, tłumaczeń i wieloczęściowego kontynuowania długich tekstów; zgodność z OpenAI, Anthropic, Gemini i własnymi endpointami z kontrolą budżetu wyjściowego<br>• **Natywne protokoły agentów (MCP i ACP)**: Wbudowany Remote MCP ze szczegółowymi uprawnieniami odczytu/zapisu dla poszczególnych notatników; ACP na desktopie do bezpośredniej współpracy z lokalnymi agentami, takimi jak Codex, Claude Code, Antigravity, CodeBuddy i WorkBuddy<br>• **Transkrypcja audio i wideo AI**: Wyodrębnianie i podział ścieżki dźwiękowej po stronie klienta oraz bezpośrednie połączenie z modelami mowy zgodnymi z OpenAI do transkrypcji i wstawiania tekstu do notatek |
+| **Ekosystem wtyczek i motywów** | • **Oficjalny marketplace i synchronizacja między urządzeniami**: Instalacja rozszerzeń jednym kliknięciem z oficjalnego marketplace, repozytoriów GitHub lub adresu manifestu z automatyczną synchronizacją między przeglądarką a aplikacją desktopową<br>• **Pełne API wtyczek (`@edgeever/plugin-api`)**: Programowy dostęp do notatek, szablonów, załączników, zaznaczeń i bloków osadzonych (Embeds) edytora, paneli bocznych (Panels), poleceń globalnych, wbudowanego AI oraz zadań cyklicznych na desktopie<br>• **Motywy bez kodu i ustawienia zarządzane przez hosta**: Deklaratywne pakiety motywów JSON bez wykonywania skryptów, formularze ustawień renderowane przez aplikację, izolowany magazyn klucz-wartość i szyfrowane zarządzanie sekretami (Secrets) |
+| **Synchronizacja i fundament self-hosted** | • **Natychmiastowa synchronizacja wieloplatformowa i offline-first**: Oficjalne aplikacje na Web, macOS, Windows, Linux, iOS i Android bez limitu urządzeń; płynne pisanie offline z synchronizacją przyrostową, oparte na SQLite i bezstratnym imporcie/eksporcie ZIP<br>• **Bezserwerowe zero kosztów i self-hosting Docker**: 100% darmowego działania w planie Cloudflare Free (~150 tys. krótkich notatek i ~50 tys. obrazów) lub wdrożenie tej samej bazy kodu jednym kliknięciem na VPS / NAS przez Dockera<br>• **Rozszerzenia pamięci i hosting obrazów**: Magazyn obiektowy zgodny z S3 (OSS) na instancję; bezpośrednie wysyłanie przez PicGo / PicList na desktopie oraz CloudFlare ImgBed w przeglądarce i na desktopie<br>• **Automatyczne kopie zapasowe i bezpieczeństwo enterprise**: Zaplanowane lokalne kopie (wiele migawek, szyfrowanie `.edgeever.enc` i replikacja WebDAV); fizyczna izolacja wielu kont, ochrona przed brute-force, TOTP 2FA i zarządzanie sesjami |
+
+## Więcej niż notatki
+
+Poza rolą aplikacji do notatek i osobistej bazy wiedzy EdgeEver sprawdza się również jako **fundament do zautomatyzowanego tworzenia treści z AI**. Dzięki natywnemu MCP / ACP, otwartemu systemowi wtyczek (z obsługą zadań cyklicznych i wbudowanych wywołań AI), wieloformatowym notatkom (dokumenty, tabele wielowymiarowe, diagramy, infografiki, plakaty) oraz wielokanałowemu zbieraniu i publikacji możesz za pomocą agentów AI lub wtyczek prowadzić pełny przepływ pracy: od gromadzenia materiałów i automatycznego generowania po redakcję człowieka i publikację jednym kliknięciem.
 
 ## Wdrożenie
 
@@ -102,13 +110,14 @@ W przypadku Cloudflare wybierz jedną z poniższych metod wdrożenia online:
 
 ### Opcja A: Wdrożenie z agentem AI (zalecane)
 
-Skopiuj poniższe polecenie do agenta AI, na przykład Codex, Claude, Cursor, WorkBuddy, Antigravity, OpenClaw lub Hermes Agent. Gdy agent poprosi o dostęp do GitHuba lub Cloudflare, sprawdź żądane uprawnienia i postępuj zgodnie z instrukcjami autoryzacji.
+Skopiuj poniższe polecenie do agenta AI, na przykład Codex, Claude Code, DeepSeek Harness, WorkBuddy lub Antigravity. Gdy agent poprosi o dostęp do GitHuba lub Cloudflare, sprawdź żądane uprawnienia i postępuj zgodnie z instrukcjami autoryzacji.
 
 ```text
 Wdróż EdgeEver przez GitHub i Cloudflare:
 1. Utwórz Fork repozytorium https://github.com/tianma-if/edgeever.
 2. Utwórz bazę D1 `edgeever` i zasobnik R2 `edgeever-resources` w Cloudflare.
-3. W Workers & Pages wybierz „Start with Hello World!” i utwórz Worker o nazwie `edgeever`.
+3. W Workers & Pages wybierz „Start with Hello World!”, aby utworzyć i wdrożyć tymczasowego
+   Workera o nazwie `edgeever`. Na tym etapie nie podłączaj jeszcze repozytorium Git.
 4. W Settings → Variables and Secrets dodaj wybrane hasło jako sekret środowiska
    uruchomieniowego `EDGE_EVER_AUTH_PASSWORD` i kliknij Deploy (zalecane co najmniej
    32 znaki). Domyślna nazwa użytkownika to `admin`.
@@ -132,7 +141,7 @@ Wykonaj poniższe siedem kroków w przeglądarce ściśle w podanej kolejności:
 
 1. **Utwórz Fork repozytorium**: Kliknij **Fork** w prawym górnym rogu strony GitHub, aby utworzyć kopię EdgeEver na swoim koncie.
 2. **Utwórz zasoby Cloudflare**: Utwórz bazę D1 `edgeever` i zasobnik R2 `edgeever-resources`.
-3. **Utwórz Workera**: W Cloudflare Workers & Pages wybierz Create application → Start with Hello World!, nazwij Workera `edgeever` i wdróż go. To usługa tymczasowa; EdgeEver zostanie wdrożony w kroku 7.
+3. **Utwórz Workera**: W Cloudflare Workers & Pages wybierz Create application → Start with Hello World!, aby utworzyć i wdrożyć tymczasowego Workera o nazwie `edgeever`. Na tym etapie nie podłączaj jeszcze repozytorium Git.
 4. **Ustaw hasło administratora**: W Settings → Variables and Secrets Workera dodaj `EDGE_EVER_AUTH_PASSWORD` jako typ Secret i kliknij Deploy. Wartością jest wybrane hasło logowania, najlepiej co najmniej 32 znaki. Zrób to przed podłączeniem Forka.
 5. **Podłącz Fork**: W Settings → Builds → Connect istniejącego Workera wybierz Fork i gałąź produkcyjną `main`.
 6. **Skonfiguruj uprawnienia wdrożenia**: W Settings → Builds → API token tego Workera wybierz lub utwórz token API Cloudflare do wdrażania, z uprawnieniami do odczytu i edycji D1 na koncie docelowym.
@@ -176,11 +185,12 @@ Po instalacji aktualizacje domyślnie uruchamiają się codziennie. Aby zaktuali
 Zarówno przy codziennych kopiach zapasowych, bezproblemowej migracji między instancjami, jak i przenoszeniu notatek z innych platform, EdgeEver zapewnia niezawodny i pełny transfer danych:
 
 - **Natywne kopie zapasowe i przywracanie EdgeEver**: W aplikacji w **Profil → Import i eksport** można w każdej chwili wyeksportować lub zaimportować archiwum ZIP EdgeEver. Rozpakowany katalog `notes/` zawiera bezpośrednio czytelne pliki Markdown oraz załączniki do lokalnego archiwizowania, a wewnętrzne dane strukturalne pozwalają na bezstratne i pełne odtworzenie bazy na innej instancji EdgeEver. Podczas importu zachowywane są istniejące, niezwiązane dane na instancji docelowej, a rekordy o tych samych identyfikatorach są automatycznie aktualizowane.
-- **Płynna migracja z innych platform**: Niezależnie od tego, czy importujesz jednym kliknięciem przez natywny interfejs graficzny w przeglądarce i aplikacji desktopowej (obsługujący pełne notatki, hierarchie i załączniki z Evernote, Obsidian i Joplin), czy migrujesz z Notion, flomo, Memos i innych baz wiedzy za pomocą AI Agent & MCP, EdgeEver zapewnia bezproblemowy i weryfikowalny transfer danych. Zobacz [Przewodnik migracji notatek z innych platform](docs/note-migration-guide.en-US.md).
+- **Automatyczne harmonogramowane kopie i replikacja WebDAV na desktopie**: W ustawieniach **Kopia zapasowa i import** aplikacji desktopowej możesz włączyć cykliczne lokalne kopie zapasowe (co tydzień lub co miesiąc) z własnym katalogiem i liczbą przechowywanych migawek — przy zmianie treści tworzone jest archiwum ZIP lub szyfrowane `.edgeever.enc`, które po zakończeniu lokalnej kopii może być automatycznie wysyłane przez WebDAV na serwer NAS lub kompatybilną przestrzeń.
+- **Płynna migracja z innych platform**: Niezależnie od tego, czy importujesz jednym kliknięciem przez natywny interfejs graficzny w przeglądarce i aplikacji desktopowej (obsługujący pełne notatki, hierarchie i załączniki z Evernote, Obsidian, Notion, SiYuan, flomo, Joplin oraz plików i folderów Markdown), czy migrujesz z Memos i innych baz wiedzy za pomocą AI Agent & MCP, EdgeEver zapewnia bezproblemowy i weryfikowalny transfer danych. Zobacz [Przewodnik migracji notatek z innych platform](docs/note-migration-guide.en-US.md).
 
 ### Integracja z AI i protokołem MCP
 
-Utwórz token API w **Profil → API / MCP** i skopiuj konfigurację Remote MCP jednym kliknięciem. Agenci AI, tacy jak Claude Code, Cursor, Antigravity i OpenClaw, będą mogli bezpiecznie zarządzać Twoją bazą wiedzy w zakresie uprawnień konta. EdgeEver obsługuje pełne tworzenie, odczyt, edycję i usuwanie notatek tekstowych, diagramów (map myśli, schematów blokowych i diagramów architektury), tabel strukturalnych oraz natywnych notatek plakatowych. Agenci mogą też zarządzać strukturą notatników, tagami, załącznikami, historią wersji, szablonami i instrukcjami AI.
+Utwórz token API w **Profil → API / MCP** (z uprawnieniami dla całej przestrzeni lub szczegółowym dostępem do odczytu/zapisu dla wybranych notatników) i skopiuj konfigurację Remote MCP jednym kliknięciem. Agenci AI, tacy jak Claude Code, Codex, DeepSeek Harness i Antigravity, będą mogli bezpiecznie zarządzać Twoją bazą wiedzy w zakresie przyznanych uprawnień. EdgeEver obsługuje pełne tworzenie, odczyt, edycję i usuwanie notatek tekstowych, diagramów (map myśli, schematów blokowych i diagramów architektury), tabel strukturalnych oraz natywnych notatek plakatowych. Agenci mogą też zarządzać strukturą notatników, tagami, załącznikami, historią wersji, szablonami i instrukcjami AI.
 
 Konfigurację klientów, poziomy dostępu tokenów, rozwiązywanie problemów i przykładowe reguły dla agentów opisuje [Using EdgeEver with MCP clients](docs/mcp-guide.md) (po angielsku).
 
@@ -195,9 +205,9 @@ Administrator może tworzyć i wyłączać konta oraz resetować ich hasła w **
 
 ### Rozszerzenia pamięci masowej i zewnętrzny hosting obrazów
 
-- **Magazyn obiektów OSS**: Właściciel instancji może skonfigurować magazyn zgodny z S3 w **Profil → Zaawansowane → Magazyn obiektów OSS**. Zmiana magazynu nie przenosi istniejących załączników ani ich nie modyfikuje.
-- **Integracja z PicGo na komputerze**: Aplikacja desktopowa może przekazać wstawiane obrazy do PicGo lub PicList na tym komputerze albo na innej zaufanej maszynie, na przykład NAS. Serwer wysyła je do GitHuba, SM.MS, Upyun, Qiniu lub własnego hostingu. Adres musi tylko kończyć się na `/upload`, więc działa też PicList za odwrotnym proxy.
-- **CloudFlare ImgBed na komputerze**: Aplikacja desktopowa może też przesyłać wstawiane obrazy bezpośrednio do własnego [CloudFlare ImgBed](https://github.com/MarSeventh/CloudFlare-ImgBed) przy użyciu tokenu API. Folder docelowy obsługuje symbole zastępcze w stylu PicList, np. `{Y}/{m}/{d}` i `{memoId}`.
+- **Magazyn obiektów OSS**: Podłącz do instancji magazyn obiektów zgodny z S3, aby elastycznie rozszerzyć przestrzeń na załączniki.
+- **PicGo / PicList**: Aplikacja desktopowa obsługuje przesyłanie obrazów przez lokalną lub zdalną usługę PicGo / PicList do zewnętrznych lub własnych hostingów obrazów.
+- **CloudFlare ImgBed**: Zarówno aplikacja desktopowa, jak i wersja webowa obsługują bezpośrednie przesyłanie obrazów do własnej instancji [CloudFlare ImgBed](https://github.com/MarSeventh/CloudFlare-ImgBed).
 
 ### Wtyczki i motywy
 
@@ -222,7 +232,7 @@ W lokalnym środowisku deweloperskim logowanie następuje automatycznie. Nowa ba
 
 - Monorepo oparte na Bun z aplikacją Web, API, oficjalną stroną i pakietem współdzielonych typów.
 - Interfejs: Vite, React, React Router, TanStack Query, Tailwind CSS, shadcn/ui i Radix UI.
-- Edytor: TipTap / ProseMirror z obsługą Markdown; PWA korzysta z vite-plugin-pwa, Workbox i Dexie.
+- Edytor: TipTap / ProseMirror z obsługą Markdown.
 - Android: Expo + React Native w `apps/mobile`, lokalny SQLite i synchronizacja przyrostowa.
 - iOS: natywny SwiftUI w `apps/ios` (iOS 17+), dołączony EditorBundle TipTap, lokalna kopia i kolejka zmian GRDB.
 - Desktop: Electron + proces pomocniczy Rust, SQLite do edycji offline, synchronizacji przyrostowej i lokalnych kopii zapasowych.
@@ -236,7 +246,7 @@ W lokalnym środowisku deweloperskim logowanie następuje automatycznie. Nowa ba
 <summary>📁 Rozwiń, aby zobaczyć: Struktura projektu monorepo</summary>
 
 ```text
-apps/web          Interfejs Vite + React, PWA, wersje robocze offline i kolejka synchronizacji
+apps/web          Interfejs Vite + React, wersje robocze offline i kolejka synchronizacji
 apps/extension    Rozszerzenie Web Clipper Manifest V3 dla Chrome/Edge/Firefox
 apps/api          Cloudflare Worker + Hono API, punkt końcowy MCP
 apps/mobile       Aplikacja Android Expo + React Native
@@ -269,7 +279,7 @@ content_text      Format do wyszukiwania pełnotekstowego, podsumowań i indekso
 ### Kluczowe mechanizmy i decyzje projektowe
 
 - **Cicha kompresja po stronie klienta**: Aby uniknąć zużywania limitów obliczeniowych na środowiskach Serverless (np. Cloudflare Workers), kompresja obrazów odbywa się w całości w kliencie Web przed wysłaniem (konwersja PNG/JPEG/WebP/AVIF na WebP, ograniczenie dłuższego boku do 2560px; brak powiększenia rozmiaru zachowuje oryginał). Punkty końcowe REST API i MCP zapisują bezpośrednio oryginalną treść otrzymaną od klienta.
-- **Offline-first i harmonogram synchronizacji**: Aplikacje Web, PWA i desktopowe przesyłają zmiany automatycznie po 30 sekundach braku aktywności w pisaniu, a przy widocznym oknie sprawdzają zmiany w chmurze co 5 minut. Ponowne przejście do aplikacji lub ręczne odświeżenie natychmiast synchronizuje dane. Wartości te można konfigurować przez `DEFERRED_MEMO_SYNC_DELAY_MS` i `BACKGROUND_WORKSPACE_REFRESH_INTERVAL_MS` w [`apps/web/src/lib/workspace-refresh.ts`](apps/web/src/lib/workspace-refresh.ts).
+- **Offline-first i harmonogram synchronizacji**: Aplikacje Web i desktopowe przesyłają zmiany automatycznie po 30 sekundach braku aktywności w pisaniu, a przy widocznym oknie sprawdzają zmiany w chmurze co 5 minut. Ponowne przejście do aplikacji lub ręczne odświeżenie natychmiast synchronizuje dane. Wartości te można konfigurować przez `DEFERRED_MEMO_SYNC_DELAY_MS` i `BACKGROUND_WORKSPACE_REFRESH_INTERVAL_MS` w [`apps/web/src/lib/workspace-refresh.ts`](apps/web/src/lib/workspace-refresh.ts).
 
 ### Współtworzenie kodu
 
@@ -289,6 +299,10 @@ Serdecznie zapraszamy społeczność do współtworzenia projektu! Przed przesł
 Zapraszamy do społeczności EdgeEver, skupiającej twórców i pasjonatów vibe codingu oraz AI. Rozmawiajmy o nowoczesnej produktywności opartej na AI i sprawdzonych praktykach budowania osobistej bazy wiedzy.
 
 👉 [Dołącz do grupy na Telegramie](https://t.me/+GvKYnL37feUwOTNl)
+
+## Powiązane projekty
+
+- [LeeeFReader](https://github.com/tianma-if/leeef-reader) — Czytnik e-booków tego samego autora, który automatycznie synchronizuje wybrane fragmenty książek z EdgeEver.
 
 ## Przyjazne linki
 
@@ -332,15 +346,26 @@ EdgeEver jest oprogramowaniem do samodzielnego hostingu. Poza oficjalnymi instan
   <a href="https://github.com/alyyasser"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/16476111?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@alyyasser" /></a>
   <a href="https://github.com/MadlyFX"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/4896705?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@MadlyFX" /></a>
   <a href="https://github.com/claude"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/81847?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@claude" /></a>
-  <a href="https://github.com/Crowszzz"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/75199133?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@Crowszzz" /></a>
   <a href="https://github.com/CottonChou"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/17818375?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@CottonChou" /></a>
   <a href="https://github.com/Z-DDV"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/122068983?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@Z-DDV" /></a>
+  <a href="https://github.com/DavidPivert"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/61420909?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@DavidPivert" /></a>
+  <a href="https://github.com/flipcyde101"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/169501444?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@flipcyde101" /></a>
   <a href="https://github.com/0xfelixli"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/81979996?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@0xfelixli" /></a>
+  <a href="https://github.com/jayhemnani9910"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/193022578?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@jayhemnani9910" /></a>
+  <a href="https://github.com/JeffordCong"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/223650196?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@JeffordCong" /></a>
+  <a href="https://github.com/kvlshah"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/41369518?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@kvlshah" /></a>
+  <a href="https://github.com/anhnt256"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/19179293?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@anhnt256" /></a>
+  <a href="https://github.com/Golden007-prog"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/140976895?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@Golden007-prog" /></a>
   <a href="https://github.com/Sergmay911"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/304439776?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@Sergmay911" /></a>
+  <a href="https://github.com/geekqq"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/53326015?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@geekqq" /></a>
   <a href="https://github.com/X77seven"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/171017641?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@X77seven" /></a>
   <a href="https://github.com/imgdown"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/348032096?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@imgdown" /></a>
+  <a href="https://github.com/xinyang920"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/43229479?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@xinyang920" /></a>
   <a href="https://github.com/mookim-eth"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/97934198?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@mookim-eth" /></a>
   <a href="https://github.com/nzhdotme"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/9588882?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@nzhdotme" /></a>
+  <a href="https://github.com/tankle0"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/63094764?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@tankle0" /></a>
   <a href="https://github.com/Shunamxiao"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/92215296?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@Shunamxiao" /></a>
+  <a href="https://github.com/Crowszzz"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/75199133?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@Crowszzz" /></a>
+  <a href="https://github.com/tankle0613-creator"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/248853858?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@tankle0613-creator" /></a>
 </p>
 <!-- readme-contributors:end -->

@@ -37,7 +37,16 @@ const fixture = async (upgrade = false) => {
   database.query("INSERT INTO notebooks(id,workspace_id,name,parent_id) VALUES (?,?,?,?)").run("outside", workspace, "Outside", null);
   const create = (body = "正文 with `a < b`", notebook = "child") => createMemoRecord(storage.db, workspace,
     { notebookId: notebook, title: "A title", contentMarkdown: body }, { actorType: "user", actorId: owner.user.id }, owner.user.id);
-  const note = await create();
+  const note = upgrade
+    ? (() => {
+        const id = "memo-before-upgrade";
+        database.query("INSERT INTO memos(id,workspace_id,notebook_id,title,excerpt,tags_json) VALUES (?,?,?,?,?,?)")
+          .run(id, workspace, "child", "A title", "正文 with a < b", "[]");
+        database.query("INSERT INTO memo_contents(memo_id,content_json,content_markdown,content_text,content_hash) VALUES (?,?,?,?,?)")
+          .run(id, "{}", "正文 with `a < b`", "正文 with a < b", "hash-before-upgrade");
+        return { id };
+      })()
+    : await create();
   if (upgrade) for (const name of migrations.filter((name) => Number.parseInt(name.split("/").at(-1),10)>=94)) database.exec(readFileSync(name, "utf8"));
   database.query("INSERT INTO hybrag_settings(user_id,workspace_id,enabled,roots_json) VALUES (?,?,1,?)").run(owner.user.id, workspace, JSON.stringify(["root"]));
   database.query("INSERT INTO hybrag_control_delivery(user_id,workspace_id,acknowledged_version) VALUES (?,?,1)").run(owner.user.id, workspace);

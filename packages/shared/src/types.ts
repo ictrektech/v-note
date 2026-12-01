@@ -3,6 +3,7 @@ import type { TiptapDoc } from "./content";
 import type { AiAction, AiPromptParameterKind, AiPromptResultMode } from "./ai-assistant";
 import type { DiagramKind, DiagramSummaryPreview } from "./diagram";
 import type { TableSummaryPreview } from "./table";
+import type { TokenNotebookAccess, TokenNotebookAccessLevel } from "./schemas";
 
 export type NoteCreateKind = DiagramKind | "infographic" | "table" | "poster";
 
@@ -53,6 +54,7 @@ export type MemoDetail = MemoSummary & {
   contentMarkdown: string;
   contentText: string;
   contentHash: string;
+  sharedTableRevision?: number | null;
   sourceMemoIds: string[];
   mergeSourceCount: number;
   mergedIntoMemoId: string | null;
@@ -128,6 +130,7 @@ export type MemoEditSession = {
   memoId: string;
   baseRevision: number;
   baseContentHash: string;
+  sharedTable?: boolean;
   expiresAt: string;
 };
 
@@ -299,6 +302,14 @@ export type ApiToken = {
   name: string;
   token: string | null;
   scopes: string[];
+  /**
+   * Per-notebook read/write grants. `null` (the default, and every token
+   * created before this field existed) means the token is not restricted to
+   * specific notebooks and keeps reaching the whole workspace.
+   */
+  notebookAccess: TokenNotebookAccess[] | null;
+  /** The single access level applied to the whole whitelist. */
+  notebookAccessLevel: TokenNotebookAccessLevel;
   lastUsedAt: string | null;
   expiresAt: string | null;
   isRevoked: boolean;

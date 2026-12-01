@@ -7,9 +7,11 @@ import {
   writeSync,
   writeFileSync,
 } from "node:fs";
+import { parse as parseToml, stringify as stringifyToml } from "smol-toml";
 import { dirname, resolve } from "node:path";
 import {
   buildLocalDevEnvironmentFile,
+  configureDemoAssetRouting,
   deployedWorkerSettings,
   DEPLOYMENT_TARGETS_PATH,
   findD1DatabaseIdByName,
@@ -20,6 +22,7 @@ import {
   productionVersionIds,
   repositoryWranglerConfigError,
   resolveWranglerAssetsDirectory,
+  resolveDeploymentAuth,
   runWranglerSync,
   shouldCaptureDeploymentTargets,
 } from "./wrangler-runner.mjs";
@@ -28,7 +31,13 @@ import { writeWranglerNotice } from "./wrangler-output.mjs";
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const wranglerArgs = process.argv.slice(2);
+const requestedArgs = process.argv.slice(2);
+const updateAuthSecret = requestedArgs.includes("--update-auth-secret");
+const updateSessionTtl = requestedArgs.includes("--update-session-ttl");
+const wranglerArgs = requestedArgs.filter((arg) => !["--update-auth-secret", "--update-session-ttl"].includes(arg));
+if ((updateAuthSecret || updateSessionTtl) && !wranglerArgs.includes("deploy")) {
+  throw new Error("Authentication update flags are only supported for deploy.");
+}
 if (wranglerArgs.length === 0) {
   console.error("Usage: bun scripts/run-wrangler.mjs <wrangler args...>");
   process.exit(1);
@@ -96,7 +105,6 @@ const generatedSecretsPath = resolve(
 );
 const generatedLocalDevEnvPath = resolve(".env.wrangler.generated.local");
 let config = readFileSync(baseConfigPath, "utf8");
-let changed = false;
 
 const repositoryConfigError = repositoryWranglerConfigError(config, usesRepositoryConfig);
 if (repositoryConfigError) {
@@ -138,7 +146,6 @@ if (migrationCommand) {
       normalizeD1MigrationSql(source),
     );
   }
-  changed = true;
   writeWranglerNotice("ok", `local D1 migrations: ${migrationFiles.length} files`);
 }
 
@@ -152,7 +159,6 @@ const replaceTomlValue = (source, key, value) => {
     throw new Error(`Cannot find ${key} in ${baseConfigPath}`);
   }
 
-  changed = true;
   return source.replace(pattern, `$1${value}$2`);
 };
 
@@ -192,7 +198,6 @@ if (workersDev) {
     throw new Error(`Cannot find workers_dev in ${baseConfigPath}`);
   }
 
-  changed = true;
   config = config.replace(pattern, `workers_dev = ${normalized}`);
 }
 
@@ -240,8 +245,9 @@ const explicitR2BucketName = envValue("R2_BUCKET_NAME");
 const explicitAuthUsername = envValue("AUTH_USERNAME");
 let inheritedR2BucketName;
 let inheritedAuthUsername;
+let deployedSettings = [];
 
-if (isDeployCommand && (!explicitR2BucketName || !explicitAuthUsername)) {
+if (isDeployCommand) {
   const deployedWorkerName = config.match(/^name\s*=\s*"([^"]+)"/m)?.[1] ?? "edgeever";
   const statusResult = runWranglerSync(
     [
@@ -269,7 +275,7 @@ if (isDeployCommand && (!explicitR2BucketName || !explicitAuthUsername)) {
     if (versionIds.length === 0) {
       throw new Error("The existing Worker has no active production version to inspect.");
     }
-    const deployedSettings = versionIds.map((versionId) => {
+    deployedSettings = versionIds.map((versionId) => {
       const versionResult = runWranglerSync(
         [
           "--config",
@@ -313,6 +319,23 @@ if (isDeployCommand && (!explicitR2BucketName || !explicitAuthUsername)) {
 
 const resolvedR2BucketName = explicitR2BucketName || inheritedR2BucketName;
 const resolvedAuthUsername = explicitAuthUsername || inheritedAuthUsername || "admin";
+const configuredAuthSecrets = {
+  ...(envValue("AUTH_PASSWORD") ? { EDGE_EVER_AUTH_PASSWORD: envValue("AUTH_PASSWORD") } : {}),
+  ...(envValue("AUTH_PASSWORD_HASH") ? { EDGE_EVER_AUTH_PASSWORD_HASH: envValue("AUTH_PASSWORD_HASH") } : {}),
+};
+const deploymentAuth = isDeployCommand ? resolveDeploymentAuth({
+  deployedSettings,
+  secrets: configuredAuthSecrets,
+  sessionTtlDays: envValue("SESSION_TTL_DAYS"),
+  updateAuthSecret,
+  updateSessionTtl,
+}) : undefined;
+if (deploymentAuth?.preservingAuthSecret) {
+  writeWranglerNotice("info", "preserving the existing Worker authentication Secret; local credentials are ignored (use --update-auth-secret to replace it)");
+}
+if (isDeployCommand && deployedSettings.length > 0 && !updateSessionTtl) {
+  writeWranglerNotice("info", "preserving the existing Worker session lifetime; local values are ignored (use --update-session-ttl to replace it)");
+}
 
 config = replaceTomlValue(config, "bucket_name", resolvedR2BucketName);
 config = replaceTomlValue(
@@ -325,7 +348,7 @@ const runtimeVars = {
   // Keep the login identifier explicit in generated online deployments so
   // users can discover and override the default without changing code.
   EDGE_EVER_AUTH_USERNAME: resolvedAuthUsername,
-  EDGE_EVER_SESSION_TTL_DAYS: envValue("SESSION_TTL_DAYS"),
+  EDGE_EVER_SESSION_TTL_DAYS: isDeployCommand ? deploymentAuth.sessionTtlDays : envValue("SESSION_TTL_DAYS"),
   EDGE_EVER_AUTH_LOGIN_WINDOW_SECONDS: envValue("AUTH_LOGIN_WINDOW_SECONDS"),
   EDGE_EVER_AUTH_LOGIN_USERNAME_MAX_ATTEMPTS: envValue("AUTH_LOGIN_USERNAME_MAX_ATTEMPTS"),
   EDGE_EVER_AUTH_LOGIN_USERNAME_COOLDOWN_SECONDS: envValue("AUTH_LOGIN_USERNAME_COOLDOWN_SECONDS"),
@@ -333,25 +356,13 @@ const runtimeVars = {
   EDGE_EVER_AUTH_LOGIN_IP_COOLDOWN_SECONDS: envValue("AUTH_LOGIN_IP_COOLDOWN_SECONDS"),
   EDGE_EVER_R2_BUCKET_NAME: resolvedR2BucketName,
   EDGE_EVER_DEMO_MODE: envValue("DEMO_MODE"),
+  EDGE_EVER_DEMO_RESET_CRON: envValue("DEMO_RESET_CRON"),
   EDGE_EVER_LOCAL_DEMO_SEED: envValue("LOCAL_DEMO_SEED"),
   // Persistent local development uses real sessions. Only the isolated local
   // demo stays auth-free; remote deployments always fail closed.
   EDGE_EVER_ALLOW_UNAUTHENTICATED: isLocalCommand ? String(envValue("LOCAL_DEMO_SEED") === "true") : undefined,
   EDGE_EVER_COMMUNITY_REGISTRY_URL: envValue("COMMUNITY_REGISTRY_URL"),
 };
-const runtimeVarLines = Object.entries(runtimeVars)
-  .filter(([, value]) => Boolean(value))
-  .map(([key, value]) => `${key} = ${tomlString(value)}`);
-
-if (runtimeVarLines.length > 0) {
-  changed = true;
-  config = `${config.trimEnd()}
-
-[vars]
-${runtimeVarLines.join("\n")}
-`;
-}
-
 const demoMode = envValue("DEMO_MODE")?.toLowerCase();
 if (demoMode && !["true", "false"].includes(demoMode)) {
   throw new Error("EDGE_EVER_DEMO_MODE must be true or false.");
@@ -362,21 +373,28 @@ if (localDemoSeed && !["true", "false"].includes(localDemoSeed)) {
   throw new Error("EDGE_EVER_LOCAL_DEMO_SEED must be true or false.");
 }
 
-if (demoMode === "true") {
-  // Default: daily 19:00 UTC = 03:00 China Standard Time (UTC+8).
-  const demoResetCron = envValue("DEMO_RESET_CRON") || "0 19 * * *";
-  changed = true;
-  config = `${config.trimEnd()}
+config = configureDemoAssetRouting(config, demoMode === "true");
 
-[triggers]
-crons = [${tomlString(demoResetCron)}]
-`;
+const settings = parseToml(config);
+settings.vars = { ...settings.vars, ...Object.fromEntries(Object.entries(runtimeVars).filter(([, value]) => Boolean(value))) };
+const demoEnabled = vars => String(vars?.EDGE_EVER_DEMO_MODE ?? "").trim().toLowerCase() === "true";
+const addSchedules = (triggers, vars) => {
+  const crons = new Set(triggers?.crons ?? []);
+  crons.add("*/5 * * * *");
+  if (demoEnabled(vars)) crons.add(vars.EDGE_EVER_DEMO_RESET_CRON || "0 19 * * *");
+  return { ...triggers, crons: [...crons] };
+};
+settings.triggers = addSchedules(settings.triggers, settings.vars);
+for (const environment of Object.values(settings.env ?? {})) {
+  if (environment.triggers || demoEnabled(environment.vars)) {
+    environment.triggers = addSchedules(environment.triggers ?? settings.triggers, environment.vars);
+  }
 }
+config = stringifyToml(settings);
 
 const customDomain = envValue("CUSTOM_DOMAIN");
 const routePattern = envValue("ROUTE_PATTERN") || customDomain;
 if (routePattern) {
-  changed = true;
   config = `${config.trimEnd()}
 
 [[routes]]
@@ -407,47 +425,31 @@ if (isRemoteCommand && config.includes(`database_id = "${PLACEHOLDER_D1_ID}"`)) 
   process.exit(1);
 }
 
-const configPath = changed ? generatedConfigPath : baseConfigPath;
-if (changed) {
-  // Wrangler resolves migrations_dir relative to its config. Use an absolute,
-  // slash-normalized path so generated configs behave consistently in Windows
-  // Git Bash, PowerShell, Linux, and macOS.
-  config = config.replace(
-    /^migrations_dir\s*=\s*"[^"]+"/m,
-    `migrations_dir = ${tomlString(
-      (migrationCommand ? generatedMigrationsConfigDirectory : migrationsDirectory).replaceAll("\\", "/"),
-    )}`,
-  );
-  writeFileSync(generatedConfigPath, config);
-}
+// Wrangler resolves migrations_dir relative to its config. Use an absolute,
+// slash-normalized path so generated configs behave consistently in Windows
+// Git Bash, PowerShell, Linux, and macOS.
+config = config.replace(
+  /^migrations_dir\s*=\s*"[^"]+"/m,
+  `migrations_dir = ${tomlString(
+    (migrationCommand ? generatedMigrationsConfigDirectory : migrationsDirectory).replaceAll("\\", "/"),
+  )}`,
+);
+writeFileSync(generatedConfigPath, config);
 
-const captureDeploymentTargets = isDeployCommand && shouldCaptureDeploymentTargets();
+const isDryRun = wranglerArgs.includes("--dry-run") || wranglerArgs.includes("--dry-run=true");
+const captureDeploymentTargets = isDeployCommand && !isDryRun && shouldCaptureDeploymentTargets();
 const deploymentTargetsPath = resolve(DEPLOYMENT_TARGETS_PATH);
 const hasSecretsFileArg = wranglerArgs.some((arg) => arg === "--secrets-file" || arg.startsWith("--secrets-file="));
 const hasEnvFileArg = wranglerArgs.some((arg) => arg === "--env-file" || arg.startsWith("--env-file="));
-const authPassword = envValue("AUTH_PASSWORD");
-const authPasswordHash = envValue("AUTH_PASSWORD_HASH");
-const authSecrets = {
-  ...(authPassword ? { EDGE_EVER_AUTH_PASSWORD: authPassword } : {}),
-  ...(authPasswordHash ? { EDGE_EVER_AUTH_PASSWORD_HASH: authPasswordHash } : {}),
-};
+const authSecrets = deploymentAuth?.secrets ?? {};
 const finalWranglerArgs = [...wranglerArgs];
-const useExistingAuthSecret = process.env.EDGE_EVER_USE_EXISTING_AUTH_SECRET?.trim().toLowerCase() === "true";
-
-if (isDeployCommand && Object.keys(authSecrets).length === 0 && !useExistingAuthSecret) {
-  console.error(
-    "Refusing to deploy without EDGE_EVER_AUTH_PASSWORD or EDGE_EVER_AUTH_PASSWORD_HASH. Run bun run deploy:setup first, or use the Cloudflare one-click deploy entrypoint.",
-  );
-  process.exit(1);
-}
-
-if (isDeployCommand && Object.keys(authSecrets).length === 0 && useExistingAuthSecret) {
-  writeWranglerNotice("info", "using the authentication Secret provisioned by Cloudflare");
+if (isDeployCommand && deploymentAuth.preservingAuthSecret && hasSecretsFileArg) {
+  throw new Error("--secrets-file can replace authentication Secrets; use --update-auth-secret explicitly when supplying it to an existing authenticated Worker.");
 }
 
 if (isDevCommand) {
   // Local dev serves the web app from Vite, so an empty assets directory is enough.
-  const assetsDirectory = resolveWranglerAssetsDirectory(config, dirname(configPath));
+  const assetsDirectory = resolveWranglerAssetsDirectory(config, dirname(generatedConfigPath));
   if (assetsDirectory) mkdirSync(assetsDirectory, { recursive: true });
 }
 
@@ -465,7 +467,7 @@ if (captureDeploymentTargets) {
   rmSync(deploymentTargetsPath, { force: true });
 }
 
-const result = runWranglerSync(["--config", configPath, ...finalWranglerArgs], {
+const result = runWranglerSync(["--config", generatedConfigPath, ...finalWranglerArgs], {
   cwd: resolve("."),
   encoding: captureDeploymentTargets ? "utf8" : undefined,
   env: process.env,
@@ -483,9 +485,9 @@ if (captureDeploymentTargets) {
   }
 }
 
-if (result.status === 0 && isDeployCommand) {
+if (result.status === 0 && isDeployCommand && !isDryRun) {
   for (const [secretName, secretValue] of Object.entries(authSecrets)) {
-    const secretResult = runWranglerSync(["--config", configPath, "secret", "put", secretName], {
+    const secretResult = runWranglerSync(["--config", generatedConfigPath, "secret", "put", secretName], {
       cwd: resolve("."),
       env: process.env,
       input: secretValue,
