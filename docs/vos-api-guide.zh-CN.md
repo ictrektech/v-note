@@ -80,10 +80,11 @@ curl --fail-with-body -X POST "$BASE/api/v1/auth/login" -H 'Content-Type: applic
 | 方法与路径 | 输入和响应 |
 | --- | --- |
 | `GET /api/v1/api-tokens` | 交互会话，无输入。返回 `200 {apiTokens: ApiToken[], availableScopes: string[]}`，最多 200 条当前工作区记录，无记录时为 `[]`。 |
-| `POST /api/v1/api-tokens` | 交互会话。JSON `name`（去空白后 1–80 字符）、`scopes`（1–32 个精确值，自动去重）、可选 `expiresAt`（ISO-8601 UTC 时间，null 或省略表示不过期）。返回 `201 {token: string, apiToken: ApiToken}`，每次成功调用都会创建新的 Token。 |
+| `POST /api/v1/api-tokens` | 交互会话。JSON `name`（去空白后 1–80 字符）、`scopes`（1–32 个精确值，自动去重）、可选 `expiresAt`（ISO-8601 UTC 时间，null 或省略表示不过期）、可选 `notebookAccess`（`null` 表示不限制笔记本，省略默认 `[]` 即无笔记本权限，或最多 200 项 `{notebookId, read, write}` 子树授权数组）以及可选 `notebookAccessLevel`（`"read"` 或 `"write"`）。返回 `201 {token: string, apiToken: ApiToken}`，每次成功调用都会创建新的 Token。 |
+| `PATCH /api/v1/api-tokens/{id}` | 交互会话。JSON 至少包含 `name`、`scopes`、`expiresAt`、`notebookAccess`（省略保持原白名单，数组替换白名单，`null` 解除笔记本限制）或 `notebookAccessLevel`（`"read"` 或 `"write"`）之一。返回 `200 {apiToken: ApiToken}`。 |
 | `DELETE /api/v1/api-tokens/{id}` | 交互会话。路径 `id` 为列表返回的 Token 标识，无请求体。返回 `200 {ok:true}`，可重复调用，操作仅限调用者的工作区。 |
 
-`ApiToken` 包含 `id`（不透明字符串）、`name`、`token`（密钥字符串；无法取回明文的旧记录为 null）、`scopes`（字符串数组）、`lastUsedAt` 和 `expiresAt`（UTC 时间或 null）、`isRevoked`（布尔值）、`createdAt`（UTC 时间）。列表与创建结果均需按密钥保护。缺少会话为 401；用 API Token 管理 Token 为 403；输入或 scope 无效为 400；创建后意外读不到记录可返回 404。过期、已删除或无效的 Token 无法认证。
+`ApiToken` 包含 `id`（不透明字符串）、`name`、`token`（密钥字符串；无法取回明文的旧记录为 null）、`scopes`（字符串数组）、`notebookAccess`（不限笔记本时为 null，否则为 `{notebookId, read, write}` 数组）、`notebookAccessLevel`（`"read"`、`"write"` 或 null）、`lastUsedAt` 和 `expiresAt`（UTC 时间或 null）、`isRevoked`（布尔值）、`createdAt`（UTC 时间）。列表与创建结果均需按密钥保护。缺少会话为 401；用 API Token 管理 Token 为 403；输入无效、存在未知笔记本 ID（`400 unknown_notebook`）或 scope 无效为 400；创建后意外读不到记录可返回 404。过期、已删除或无效的 Token 无法认证。
 
 | Scope | 用途 |
 | --- | --- |
@@ -119,7 +120,7 @@ curl --fail-with-body "$MCP" \
   --data '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_current_user","arguments":{}}}'
 ```
 
-核对返回的账号、工作区与权限。再调用 `list_notebooks`（需 `read:notebooks`），结果为 `{notebooks: [...]}`，可以为空。例如传 `{"query":"启动"}` 调用 `search_memos`，需 `read:memos`，无匹配时返回 `{memos:[]}`。精确入参及约束见下方工具目录或 `tools/list`。重试写入前核对结果，传输中断不能说明写入是否完成。VOS 版关闭匿名分享、公开发布笔记本和公开收集表单。
+核对返回的账号、工作区与权限。再调用 `list_notebooks`（需 `read:notebooks`），结果为 `{notebooks: [...]}`，可以为空。例如传 `{"query":"启动"}` 调用 `search_memos`，需 `read:memos`，无匹配时返回 `{memos:[]}`。精确入参及约束见下方工具目录或 `tools/list`。重试写入前核对结果，传输中断不能说明写入是否完成。VOS 版关闭匿名分享、公开发布笔记本、匿名公开图片发布接口（`/api/v1/publish-images` 与 `/api/public/publish-images/*`）和公开收集表单（返回 `404 public_sharing_disabled`）。
 
 | HTTP / RPC | 含义和操作 |
 | --- | --- |

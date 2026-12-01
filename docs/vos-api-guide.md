@@ -82,10 +82,11 @@ In V-Note, open **Profile → API / MCP**. Name the token, select **Read-only** 
 | Method and path | Inputs and result |
 | --- | --- |
 | `GET /api/v1/api-tokens` | Interactive session. No inputs. `200 {apiTokens: ApiToken[], availableScopes: string[]}` with up to 200 workspace tokens. Empty list is `[]`. |
-| `POST /api/v1/api-tokens` | Interactive session. JSON `name` (trimmed 1–80), `scopes` (1–32 exact strings, duplicates normalized), optional `expiresAt` (ISO-8601 UTC datetime, null or omitted for no expiration). `201 {token: string, apiToken: ApiToken}`. Creates a new token each time. |
+| `POST /api/v1/api-tokens` | Interactive session. JSON `name` (trimmed 1–80), `scopes` (1–32 exact strings, duplicates normalized), optional `expiresAt` (ISO-8601 UTC datetime, null or omitted for no expiration), optional `notebookAccess` (`null` for unrestricted workspace access, omitted defaults to `[]` zero-notebook access, or an array of up to 200 `{notebookId, read, write}` subtree grants), and optional `notebookAccessLevel` (`"read"` or `"write"`). `201 {token: string, apiToken: ApiToken}`. Creates a new token each time. |
+| `PATCH /api/v1/api-tokens/{id}` | Interactive session. JSON with at least one of `name`, `scopes`, `expiresAt`, `notebookAccess` (omitted keeps stored grants, array replaces grants, `null` removes the notebook restriction), or `notebookAccessLevel` (`"read"` or `"write"`). `200 {apiToken: ApiToken}`. |
 | `DELETE /api/v1/api-tokens/{id}` | Interactive session. `id` is the opaque token ID from the list. No body. `200 {ok:true}`; repeated deletes are safe. Only a token in the caller's workspace can be deleted. |
 
-`ApiToken` fields are `id` (opaque string), `name`, `token` (secret string, null for older records without a recoverable value), `scopes` (string array), `lastUsedAt` and `expiresAt` (UTC datetime or null), `isRevoked` (boolean), `createdAt` (UTC datetime). Protect both list and create responses as secrets. A missing session is 401, an integration token used for token management is 403, and invalid input or unknown scope is 400. An unexpected missing token row after creation can return 404. Expired, deleted and invalid tokens fail subsequent authentication.
+`ApiToken` fields are `id` (opaque string), `name`, `token` (secret string, null for older records without a recoverable value), `scopes` (string array), `notebookAccess` (null when unrestricted or array of `{notebookId, read, write}` entries), `notebookAccessLevel` (`"read"`, `"write"`, or null), `lastUsedAt` and `expiresAt` (UTC datetime or null), `isRevoked` (boolean), `createdAt` (UTC datetime). Protect both list and create responses as secrets. A missing session is 401, an integration token used for token management is 403, and invalid input, unknown notebook ID (`400 unknown_notebook`), or unknown scope is 400. An unexpected missing token row after creation can return 404. Expired, deleted and invalid tokens fail subsequent authentication.
 
 | Scope | Purpose |
 | --- | --- |
@@ -121,7 +122,7 @@ curl --fail-with-body "$MCP" \
   --data '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_current_user","arguments":{}}}'
 ```
 
-Check the returned account, workspace and scopes. Then call `list_notebooks` to confirm access; its payload is `{notebooks: [...]}` and can be empty. The tool requires `read:notebooks`. For example, run `search_memos` with `{"query":"kickoff"}` and `read:memos`; an empty search returns `{memos:[]}`. Use the catalog below or `tools/list` for exact arguments and constraints. Check tool results before retrying changes; a transport failure alone does not prove a write was skipped. Anonymous shares, public notebook publishing and public collection forms are disabled in VOS.
+Check the returned account, workspace and scopes. Then call `list_notebooks` to confirm access; its payload is `{notebooks: [...]}` and can be empty. The tool requires `read:notebooks`. For example, run `search_memos` with `{"query":"kickoff"}` and `read:memos`; an empty search returns `{memos:[]}`. Use the catalog below or `tools/list` for exact arguments and constraints. Check tool results before retrying changes; a transport failure alone does not prove a write was skipped. Anonymous shares, public notebook publishing, anonymous publication image routes (`/api/v1/publish-images` and `/api/public/publish-images/*`), and public collection forms are disabled in VOS (`404 public_sharing_disabled`).
 
 | HTTP / RPC | Meaning and action |
 | --- | --- |
