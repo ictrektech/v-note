@@ -12,7 +12,7 @@ import { apiError, notFound } from "./http-errors";
 import { isMemoShareExpired, recordMemoShareView } from "./memo-share-access";
 import { resolveObjectStorage } from "./object-storage";
 import { getAuditActor, getWorkspaceId, requireUser } from "./request-auth";
-import { setResourceContentHeaders } from "./resource-service";
+import { createResourceBlobResponse } from "./resource-service";
 import {
   isShareUnlockBlocked,
   nextShareUnlockFailure,
@@ -164,26 +164,25 @@ export const serveSharedResource = async (c: AppContext, resource: SharedResourc
   );
   if (!object) return notFound(c, "Shared resource not found");
 
-  const headers = new Headers();
-  object.writeHttpMetadata(headers);
-  headers.set("Accept-Ranges", "bytes");
-  if (byteRange.kind === "range") {
-    const length = object.range?.length ?? byteRange.range.length;
-    headers.set("Content-Length", String(length));
-    headers.set(
-      "Content-Range",
-      `bytes ${byteRange.range.offset}-${byteRange.range.offset + length - 1}/${resource.byte_size}`,
-    );
-  } else {
-    headers.set("Content-Length", String(resource.byte_size));
-  }
-  setResourceContentHeaders(headers, resource);
-  headers.set("Cache-Control", "private, no-store");
-  headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
-  return new Response(object.body, { headers, status: byteRange.kind === "range" ? 206 : 200 });
+  return createResourceBlobResponse(resource, object, byteRange, {
+    extraHeaders: {
+      "Cache-Control": "private, no-store",
+      "X-Robots-Tag": "noindex, nofollow, noarchive",
+    },
+  });
 };
 
-export const registerPublicShareRoutes = (app: Hono<AppEnv>) => {
+export const registerPublicShareRoutes = (
+  app: Hono<AppEnv>,
+  dependencies?: { isDemoMode?: (env: Bindings) => boolean },
+) => {
+  const checkDemoMode = dependencies?.isDemoMode ?? ((env: Bindings) => isDemoModeEnabled(env.EDGE_EVER_DEMO_MODE));
+
+  app.use("/api/public/shares/*", async (c, next) => {
+    if (checkDemoMode(c.env)) return notFound(c, "Shared note not found");
+    await next();
+  });
+
   app.get("/api/public/shares/:token", async (c) => {
     const token = await resolveShareToken(c, c.req.param("token"));
     if (!token) return notFound(c, "Shared note not found");
@@ -424,6 +423,9 @@ export const registerMemoShareRoutes = (
   app.post("/api/v1/memos/:id/share", async (c) => {
     const denied = requireUser(c);
     if (denied) return denied;
+    if (checkDemoMode(c.env)) {
+      return apiError(c, "demo_mode_restricted", "Public sharing is disabled in demo mode.", 403);
+    }
 
     c.header("Cache-Control", "private, no-store");
     const memoId = c.req.param("id");
@@ -459,6 +461,9 @@ export const registerMemoShareRoutes = (
   app.patch("/api/v1/memos/:id/share", zValidator("json", MemoShareUpdateSchema), async (c) => {
     const denied = requireUser(c);
     if (denied) return denied;
+    if (checkDemoMode(c.env)) {
+      return apiError(c, "demo_mode_restricted", "Public sharing is disabled in demo mode.", 403);
+    }
 
     c.header("Cache-Control", "private, no-store");
     const memoId = c.req.param("id");

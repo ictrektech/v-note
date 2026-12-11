@@ -63,6 +63,10 @@ const fixture = (legacyHash) => {
       [id, '{"type":"doc","content":[]}', id, id],
     );
     db.run(
+      "INSERT INTO memo_search_documents (memo_id, title, content_text, tags) VALUES (?, ?, '', '')",
+      [id, id],
+    );
+    db.run(
       "INSERT INTO resources (id, memo_id, object_key, kind, mime_type, byte_size) VALUES (?, ?, ?, 'image', 'image/png', 10)",
       [`res_${id}`, id, id],
     );
@@ -262,6 +266,7 @@ describe("public notebook site controls", () => {
     expect(nextExcluded.memos.map((memo) => memo.id)).toEqual(["memo_child"]);
     expect(nextExcluded.nextCursor).toBeNull();
     f.db.run("UPDATE memo_contents SET content_text = 'OwnerBodyNeedle 中文正文检索' WHERE memo_id = 'bulk_075'");
+    f.db.run("INSERT OR REPLACE INTO memo_search_documents (memo_id, title, content_text, tags) VALUES ('bulk_075', 'bulk_075', 'OwnerBodyNeedle 中文正文检索', '')");
     for (const q of ["OwnerBodyNeedle", "正文检索"]) {
       const found = await (await manage(f, `/memos?q=${encodeURIComponent(q)}`)).json();
       expect(found.memos.map((memo) => memo.id)).toEqual(["bulk_075"]);
@@ -893,4 +898,43 @@ test("missing deployment keys reject regeneration without changing the existing 
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ password: "existing12" }),
   })).status).toBe(200);
+});
+
+test("blocks creating, updating, and serving public notebook shares and sites in demo mode", async () => {
+  const f = fixture();
+  const demoEnv = { ...f.environment, EDGE_EVER_DEMO_MODE: "true" };
+
+  const created = await f.app.request("/api/v1/notebooks/child/share", { method: "POST" }, demoEnv);
+  expect(created.status).toBe(403);
+  expect((await created.json()).error.code).toBe("demo_mode_restricted");
+
+  const patched = await f.app.request("/api/v1/notebooks/root/share", {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ passwordProtected: true }),
+  }, demoEnv);
+  expect(patched.status).toBe(403);
+
+  const sitePatched = await f.app.request("/api/v1/notebooks/root/share/site", {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ siteSlug: "demo-docs" }),
+  }, demoEnv);
+  expect(sitePatched.status).toBe(403);
+
+  const exclusionPatched = await f.app.request("/api/v1/notebooks/root/share/memos/memo_child", {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ excluded: true }),
+  }, demoEnv);
+  expect(exclusionPatched.status).toBe(403);
+
+  expect((await f.app.request(`/api/public/notebook-shares/${token}`, {}, demoEnv)).status).toBe(404);
+  const rendered = await renderNotebookSitePage(
+    new Request(`https://demo.edgeever.org/share/notebook/${token}`),
+    f.environment.storage.db,
+    async () => new Response("<html><head><title>App</title></head><body></body></html>"),
+    { demoMode: true },
+  );
+  expect(rendered.status).toBe(404);
 });

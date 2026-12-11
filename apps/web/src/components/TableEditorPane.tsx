@@ -600,7 +600,7 @@ export const TableEditorPane = ({
   const formQuery = useQuery({
     queryKey: ["table-form", memo.id],
     queryFn: () => api.getTableForm(memo.id),
-    enabled: !isVosBuild && !isLocalMemoId(memo.id),
+    enabled: !isVosBuild && !readOnly && !isLocalMemoId(memo.id),
     retry: false,
     refetchOnWindowFocus: false,
   });

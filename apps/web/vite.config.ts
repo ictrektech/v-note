@@ -101,6 +101,17 @@ const deploymentMetadata = resolveDeploymentBuildMetadata(process.env);
 const isDesktopBuild = process.env.EDGE_EVER_DESKTOP_BUILD === "1";
 const isVosBuild = process.env.VITE_VOS === "true";
 const vosBasePath = (process.env.VITE_VOS_BASE_PATH || "/app/com.ictrek.v-note/").replace(/\/?$/, "/");
+// All supported browsers and Electron runtimes support WOFF2. Drop KaTeX's
+// legacy WOFF and TTF fallbacks so Vite only emits the ~250 KiB WOFF2 set.
+const stripLegacyKatexFonts: Plugin = {
+  name: "edgeever-strip-legacy-katex-fonts",
+  enforce: "pre",
+  transform(code, id) {
+    if (!/[\\/]katex[\\/]dist[\\/]katex(?:\.min)?\.css(?:$|\?)/.test(id)) return null;
+    const stripped = code.replace(/,url\(fonts\/[^)]+\.(?:woff|ttf)\) format\("(?:woff|truetype)"\)/g, "");
+    return stripped === code ? null : { code: stripped, map: null };
+  },
+};
 const developmentServiceWorkerReset: Plugin = {
   name: "edgeever-development-service-worker-reset",
   apply: "serve",
@@ -161,6 +172,7 @@ export default defineConfig({
         .replace("apple-touch-icon.png", "v-note-apple-touch-icon.png")
         .replace("EdgeEver：基于 Cloudflare 与 Docker 自托管的现代化开源笔记与 AI 个人知识库。", "V-Note：VOS 笔记与 AI 知识库。"),
     }] : []),
+    stripLegacyKatexFonts,
     ...(isVosBuild ? [] : [automaticPosterThumbnails()]),
     tailwindcss(),
     localDevelopmentAuth(),
@@ -252,7 +264,7 @@ export default defineConfig({
             },
           },
           {
-            urlPattern: ({ url }) => /\/assets\/(?:.*beautiful-mermaid|vendor-mermaid|.*mermaid\.core|.*Diagram-|vendor-x6|vendor-codemirror)/.test(url.pathname),
+            urlPattern: ({ url }) => /\/assets\/(?:.*beautiful-mermaid|vendor-mermaid|.*mermaid\.core|.*Diagram-|vendor-x6|vendor-excalidraw|vendor-codemirror)/.test(url.pathname),
             handler: "CacheFirst",
             options: {
               cacheName: "edgeever-optional-diagrams",
@@ -317,7 +329,7 @@ export default defineConfig({
       ? false
       : {
           resolveDependencies: (_filename, dependencies) => dependencies.filter((dependency) =>
-            !/(?:vendor-code-highlight|vendor-(?:mermaid|D3|tiptap|prosemirror|floating|codemirror|x6|infographic|zod|streamdown)|vendor~(?:wasm|emacs-lisp)-|vendor-radix(?!-slot)|ui-primitives|ui-button-tooltip|i18n-(?:en-US|ja|pl|ru|zh-TW|es|de|fr)-)/.test(dependency),
+            !/(?:vendor-code-highlight|vendor-(?:mermaid|D3|tiptap|prosemirror|floating|codemirror|x6|infographic|excalidraw|zod|streamdown)|vendor~(?:wasm|emacs-lisp)-|vendor-radix(?!-slot)|ui-primitives|ui-button-tooltip|i18n-(?:en-US|ja|pl|ru|zh-TW|es|de|fr)-)/.test(dependency),
           ),
         },
     rolldownOptions: {
@@ -364,42 +376,42 @@ export default defineConfig({
             },
             {
               name: "i18n-en-US",
-              test: /[\\/]i18n[\\/](?:resources[\\/])?en-US\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?en-US\.ts$/,
               priority: 41,
             },
             {
               name: "i18n-zh-TW",
-              test: /[\\/]i18n[\\/](?:resources[\\/])?zh-TW\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?zh-TW\.ts$/,
               priority: 41,
             },
             {
               name: "i18n-ja",
-              test: /[\\/]i18n[\\/](?:resources[\\/])?ja\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?ja\.ts$/,
               priority: 41,
             },
             {
               name: "i18n-pl",
-              test: /[\\/]i18n[\\/](?:resources[\\/])?pl\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?pl\.ts$/,
               priority: 41,
             },
             {
               name: "i18n-ru",
-              test: /[\\/]i18n[\\/](?:resources[\\/])?ru\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?ru\.ts$/,
               priority: 41,
             },
             {
               name: "i18n-es",
-              test: /[\\/]i18n[\\/](?:resources[\\/])?es\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?es\.ts$/,
               priority: 41,
             },
             {
               name: "i18n-de",
-              test: /[\\/]i18n[\\/](?:resources[\\/])?de\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?de\.ts$/,
               priority: 41,
             },
             {
               name: "i18n-fr",
-              test: /[\\/]i18n[\\/](?:resources[\\/])?fr\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?fr\.ts$/,
               priority: 41,
             },
             {
@@ -425,6 +437,11 @@ export default defineConfig({
               // initialization order, causing registry map lookups (e.g. .set)
               // to fail on undefined during chunk evaluation. Keep this graph
               // atomic and leave the resulting chunk off the initial modulepreload.
+            },
+            {
+              name: "vendor-excalidraw",
+              test: /node_modules[\\/]@excalidraw[\\/](?!excalidraw[\\/]dist[\\/]prod[\\/]locales[\\/])/,
+              priority: 39,
             },
             {
               name: "vendor-prosemirror",
@@ -502,6 +519,14 @@ export default defineConfig({
               name: "vendor-storage",
               test: /node_modules[\\/](dexie|workbox-window)[\\/]/,
               priority: 20,
+            },
+            {
+              // Isolate lucide-react's dynamic icon manifest (~400 KiB) from static
+              // icons so entriesAwareMergeThreshold never merges it into lazy screens
+              // like SettingsPane that only import static icons.
+              name: "vendor-icons-dynamic",
+              test: /node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/](?:DynamicIcon|dynamicIconImports|dynamic)\./,
+              priority: 19,
             },
             {
               name: "vendor-icons",

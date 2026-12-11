@@ -9,6 +9,7 @@ import {
   Keyboard,
   KeyRound,
   LayoutTemplate,
+  Plug,
   Share2,
   Shield,
   SlidersHorizontal,
@@ -34,6 +35,7 @@ import type { NoteImportController } from "@/lib/note-import/controller";
 import { AuthorXSettingsLink } from "./settings/AuthorXSettingsLink";
 import { FeedbackLink } from "./settings/FeedbackLink";
 import { PreferenceCard } from "./settings/PreferenceCard";
+import { SponsorSettingsLink } from "./settings/SponsorSettingsLink";
 import { ThemeToggle } from "./ThemeToggle";
 import type { AuthUser } from "@edgeever/shared";
 import { contentEnterMotion } from "@/lib/motion";
@@ -50,6 +52,7 @@ const ShareManagementCard = lazy(() => import("./settings/ShareManagementCard").
 const ThirdPartyImportCard = lazy(() => import("./settings/ThirdPartyImportCard").then((module) => ({ default: module.ThirdPartyImportCard })));
 const SystemInfoPanel = lazy(() => import("./settings/SystemInfoPanel").then((module) => ({ default: module.SystemInfoPanel })));
 const McpConfigCard = lazy(() => import("./settings/McpConfigCard").then((module) => ({ default: module.McpConfigCard })));
+const ConnectorsCard = lazy(() => import("./settings/ConnectorsCard").then((module) => ({ default: module.ConnectorsCard })));
 const AiSpaceShortcutSettingsItem = lazy(() => import("./settings/AiSpaceShortcutSettingsItem").then((module) => ({ default: module.AiSpaceShortcutSettingsItem })));
 const ShortcutSettingsItem = lazy(() => import("./settings/ShortcutSettingsItem").then((module) => ({ default: module.ShortcutSettingsItem })));
 const PasswordCard = lazy(() => import("./settings/PasswordCard").then((module) => ({ default: module.PasswordCard })));
@@ -87,6 +90,7 @@ interface SettingsPaneProps {
   defaultImportNotebookId: string | null;
   onOpenExecutionCenter: () => void;
   onOpenMemo: (memoId: string, notebookId: string) => void;
+  onOpenNotebook?: (notebookId: string) => void;
 }
 
 // Slate and brand color variables already switch values with the root theme.
@@ -101,7 +105,7 @@ const SettingsLoadingFallback = () => {
   return <div role="status" className="p-6 text-sm text-slate-500">{t("workspace.loading.settings")}</div>;
 };
 
-type TabKey = "integrations" | "general" | "reading" | "editing" | "shortcuts" | "users" | "data" | "ai" | "mcp" | "speech" | "sharing" | "advanced" | "account" | "system";
+type TabKey = "integrations" | "general" | "reading" | "editing" | "shortcuts" | "users" | "data" | "ai" | "mcp" | "connectors" | "speech" | "sharing" | "advanced" | "account" | "system";
 
 interface TabItem {
   key: TabKey;
@@ -131,6 +135,7 @@ export const SettingsPane = ({
   defaultImportNotebookId,
   onOpenExecutionCenter,
   onOpenMemo,
+  onOpenNotebook,
 }: SettingsPaneProps) => {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -171,6 +176,12 @@ export const SettingsPane = ({
       key: "mcp",
       label: t("settings.tabs.mcp"),
       icon: KeyRound,
+    },
+    {
+      key: "connectors",
+      label: t("connectors.tabLabel"),
+      icon: Plug,
+      badge: "Beta",
     },
     {
       key: "speech",
@@ -271,6 +282,7 @@ export const SettingsPane = ({
               <div className="hidden divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-card lg:block">
                 <FeedbackLink />
                 <AuthorXSettingsLink />
+                <SponsorSettingsLink />
               </div>
             ) : null}
           </div>
@@ -333,6 +345,18 @@ export const SettingsPane = ({
         return (
           <SettingsGroup>
             <McpConfigCard />
+          </SettingsGroup>
+        );
+      case "connectors":
+        return (
+          <SettingsGroup>
+            <ConnectorsCard
+              demoMode={demoMode}
+              defaultNotebookId={defaultImportNotebookId}
+              onImported={refreshWorkspaceAfterImport}
+              onOpenMemo={onOpenMemo}
+              onOpenNotebook={onOpenNotebook}
+            />
           </SettingsGroup>
         );
       case "advanced":
@@ -415,10 +439,10 @@ export const SettingsPane = ({
                   {item.badge ? (
                     <span
                       className={cn(
-                        "rounded-full px-1.5 py-0.5 text-xs font-semibold leading-none",
+                        "rounded-full px-1.5 py-0.5 text-[10px] font-normal leading-none tracking-wide",
                         isSelected
-                          ? "bg-slate-200 text-slate-950"
-                          : "bg-slate-200/80 text-slate-600"
+                          ? "bg-slate-200/70 text-slate-500"
+                          : "bg-slate-200/50 text-slate-400"
                       )}
                     >
                       {item.badge}
@@ -500,6 +524,7 @@ export const SettingsPane = ({
               <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-card">
                 <FeedbackLink />
                 <AuthorXSettingsLink />
+                <SponsorSettingsLink />
               </div>
             </div>
           ) : (

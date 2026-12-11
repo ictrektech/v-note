@@ -17,6 +17,8 @@ describe("responsive table layout contracts", () => {
     expect(globals).not.toContain("--mobile-table-column-width: 50cqi;");
     expect(globals).not.toContain("--mobile-table-column-width: calc(100cqi / 3);");
     expect(globals).not.toContain("--mobile-table-column-width: 25cqi;");
+    // Checking a table's column count for every cell stalls large editable tables.
+    expect(globals).not.toMatch(/table[^,{]*:has\([^,{]*colgroup[^,{]*\) (?:td|th)\b/);
     // Tables with up to 8 columns (or no colgroup) distribute widths by
     // content in both the editor and the reader.
     expect(globals).toContain(".ProseMirror table:has(> colgroup > col:first-child:nth-last-child(-n+8))");
@@ -53,5 +55,11 @@ describe("responsive table layout contracts", () => {
     expect(globals).toMatch(/\.tableWrapper \{[\s\S]*?max-width: 100%;/);
     expect(globals).toMatch(/\.tableWrapper \{[\s\S]*?overflow-x: auto;/);
     expect(globals).toContain("min-width: 0;");
+  });
+
+  test("globals.css defers off-screen layout for large tables and multi-table notes on screen only", () => {
+    expect(globals).toContain(".edgeever-note-rich-editor .tableWrapper:has(> table > tbody > tr:nth-child(100))");
+    expect(globals).toContain(".edgeever-note-rich-editor:has(.tableWrapper ~ .tableWrapper ~ .tableWrapper ~ .tableWrapper) .tableWrapper");
+    expect(globals).toContain("content-visibility: auto;");
   });
 });

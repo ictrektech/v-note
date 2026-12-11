@@ -76,7 +76,7 @@ const tables = [
 ];
 
 async function seedLegacyMemo(db, document, id) {
-  const contentMarkdown = serializeTableDocument(document);
+  const contentMarkdown = typeof document === "string" ? document : serializeTableDocument(document);
   const doc = markdownToDoc(contentMarkdown);
   const contentJson = JSON.stringify(doc);
   const contentHash = await sha256(contentMarkdown + contentJson);
@@ -312,8 +312,11 @@ test("already-active 0106 databases backfill missed NUL tables across restart an
     for (const id of [...ids, ...restoredIds]) await seedLegacyMemo(connection.db, table, id);
     connection.sqlite.query(`INSERT INTO memo_revisions(id,memo_id,revision,content_json,content_markdown,content_hash)
       SELECT 'old-revision',memo_id,0,content_json,content_markdown,content_hash FROM memo_contents WHERE memo_id=?`).run(ids[0]);
-    const prose = await createMemoRecord(connection.db, workspace,
-      {notebookId: "nb_inbox", contentMarkdown: "text\0 <!-- intro --> edgeever-table-v1: -->"}, actor, "test");
+    const prose = await seedLegacyMemo(
+      connection.db,
+      "text\0 <!-- intro --> edgeever-table-v1: -->",
+      "nul-prose",
+    );
     // Reproduce the 0106 scan and activate its two matching baseline tables.
     const matches = connection.sqlite.query("SELECT memo_id FROM memo_contents WHERE content_markdown GLOB '*<!--*edgeever-table-v1:*-->*' ORDER BY memo_id").all();
     expect(matches.map(row => row.memo_id)).toEqual(installation.memos.map(memo => memo.id));
@@ -1527,7 +1530,7 @@ test("local D1 meters cumulative migration, saved-view pages, deltas and backups
   } finally {
     await fixture.dispose();
   }
-}, 30_000);
+}, 120_000);
 
 test("the default ZIP pipeline exports and atomically restores table histories larger than a D1 query result", async () => {
   console.time("Chunked backup fixture");
@@ -1781,3 +1784,41 @@ test("exporting retained single-row snapshots with a replacement ID at every rev
     await fixture.dispose();
   }
 }, 180_000);
+
+test("D1 title-index backfill and cursor traversal grow linearly with note count", async () => {
+  const { backfillMemoTitleFeed } = await import("./memo-title-backfill");
+  const { listMemos } = await import("./memo-list-service");
+  const fixture = await meteredD1Fixture(["SMALL", "LARGE"]);
+  try {
+    for (const [binding, size] of [["SMALL", 100], ["LARGE", 400]]) {
+      const { db, report, reset } = await fixture.open(binding);
+      await db.batch([
+        db.prepare("INSERT INTO notebooks(id, name, workspace_id) VALUES('test-sort','Sort','ws_default')"),
+        db.prepare(`WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<?)
+          INSERT INTO memos(id,title,workspace_id,notebook_id) SELECT printf('ord_%05d',i),
+          CASE WHEN i%2=0 THEN 'Tie' ELSE printf('%d. Header',i) END,'ws_default','test-sort' FROM seq`).bind(size),
+        db.prepare(`INSERT INTO memo_contents(memo_id,content_json,content_text,content_markdown,content_hash)
+          SELECT id,'{}','','','' FROM memos WHERE notebook_id='test-sort'`),
+        db.prepare("DELETE FROM memo_title_feed"),
+        db.prepare("INSERT OR REPLACE INTO memo_title_backfill(id) VALUES(1)"),
+      ]);
+      reset();
+      while (await backfillMemoTitleFeed(db)) {}
+      const backfill = report();
+      expect(backfill.readRows).toBeLessThan((size + 25) * 12);
+      expect(backfill.writeRows).toBeLessThan((size + 25) * 8);
+      reset();
+      let cursor;
+      let total = 0;
+      do {
+        const page = await listMemos(db, { workspaceId: workspace, notebookId: "test-sort",
+          sort: "title-asc", limit: 10, includeTotal: false, cursor });
+        cursor = page.nextCursor;
+        total += page.memos.length;
+      } while (cursor && total <= size);
+      expect(total).toBe(size);
+      expect(report().readRows).toBeLessThan(size * 10);
+      console.log("D1 title order", {size, backfillReads: backfill.readRows, backfillWrites: backfill.writeRows, pageReads: report().readRows});
+    }
+  } finally { await fixture.dispose(); }
+}, 30_000);

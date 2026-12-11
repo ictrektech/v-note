@@ -1,29 +1,70 @@
 import { useEffect, useRef, useState } from "react";
 import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
-import { Check, CircleAlert, Code2, Copy, Maximize2 } from "lucide-react";
+import { Check, CircleAlert, Code2, Copy, Maximize2, MoreHorizontal } from "lucide-react";
 import { MERMAID_THEME_PALETTES, useMermaidTheme } from "./ThemeProvider";
 import { MermaidViewer } from "./MermaidViewer";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { isAppleShortcutPlatform } from "@/lib/app-helpers";
 import { copyTextToClipboard } from "@/lib/clipboard";
-import { renderThemedMermaidSvg } from "@/lib/mermaid-renderer";
+import { getCodeBlockLanguageValue, syncNoteCodeBlockLanguages } from "@/lib/code-block";
+import { MermaidRenderSkippedError, renderThemedMermaidSvg } from "@/lib/mermaid-renderer";
 import { mermaidDisplayScale } from "@/lib/mermaid-svg";
 
 export const MermaidCodeBlock = ({ editor, node }: NodeViewProps) => {
   const { t } = useTranslation();
   const { mermaidTheme } = useMermaidTheme();
-  const language = typeof node.attrs.language === "string" ? node.attrs.language.toLowerCase() : "plaintext";
+  const language = getCodeBlockLanguageValue(node.attrs.language);
   const source = node.textContent.trim();
   const isMermaid = language === "mermaid";
   const [svg, setSvg] = useState("");
   const [sourceVisible, setSourceVisible] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [renderState, setRenderState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [isInViewport, setIsInViewport] = useState(
+    () => typeof IntersectionObserver === "undefined",
+  );
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
   const [copyTooltipOpen, setCopyTooltipOpen] = useState(false);
   const copyLabel = t(copyState === "copied" ? "editorToolbar.codeCopied" : copyState === "error" ? "editorToolbar.codeCopyFailed" : "editorToolbar.copyCode");
   const previewRef = useRef<HTMLDivElement>(null);
+  const isInViewportRef = useRef(isInViewport);
+  const renderedKeyRef = useRef<string | null>(null);
+  isInViewportRef.current = isInViewport;
+
+  useEffect(() => {
+    if (!isMermaid || !source) {
+      const fallback = typeof IntersectionObserver === "undefined";
+      isInViewportRef.current = fallback;
+      setIsInViewport(fallback);
+      return;
+    }
+    if (typeof IntersectionObserver === "undefined") {
+      isInViewportRef.current = true;
+      setIsInViewport(true);
+      return;
+    }
+    const preview = previewRef.current;
+    if (!preview) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const latest = entries.at(-1);
+        if (!latest) return;
+        isInViewportRef.current = latest.isIntersecting;
+        setIsInViewport(latest.isIntersecting);
+      },
+      { rootMargin: "160px 0px" },
+    );
+    observer.observe(preview);
+    return () => observer.disconnect();
+  }, [isMermaid, source]);
 
   useEffect(() => {
     const preview = previewRef.current;
@@ -65,13 +106,19 @@ export const MermaidCodeBlock = ({ editor, node }: NodeViewProps) => {
 
   useEffect(() => {
     if (!isMermaid || !source) {
+      renderedKeyRef.current = null;
       setSvg("");
       setRenderState("idle");
+      return;
+    }
+    const renderKey = `${mermaidTheme}\n${source}`;
+    if (!isInViewport || renderedKeyRef.current === renderKey) {
       return;
     }
 
     let cancelled = false;
     const timer = window.setTimeout(() => {
+      if (!isInViewportRef.current) return;
       setRenderState("loading");
       const palette = MERMAID_THEME_PALETTES[mermaidTheme];
 
@@ -79,17 +126,24 @@ export const MermaidCodeBlock = ({ editor, node }: NodeViewProps) => {
         palette,
         font: "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
         padding: 24,
+        shouldStart: () => !cancelled && isInViewportRef.current,
       });
 
       void renderPromise
         .then((nextSvg) => {
           if (!cancelled) {
+            renderedKeyRef.current = renderKey;
             setSvg(nextSvg);
             setRenderState("ready");
           }
         })
-        .catch(() => {
+        .catch((error) => {
           if (!cancelled) {
+            if (error instanceof MermaidRenderSkippedError) {
+              setRenderState((current) => (current === "loading" ? "idle" : current));
+              return;
+            }
+            renderedKeyRef.current = renderKey;
             setSvg("");
             setRenderState("error");
           }
@@ -100,7 +154,7 @@ export const MermaidCodeBlock = ({ editor, node }: NodeViewProps) => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [isMermaid, mermaidTheme, source]);
+  }, [isInViewport, isMermaid, mermaidTheme, source]);
 
   return (
     <NodeViewWrapper
@@ -184,29 +238,62 @@ export const MermaidCodeBlock = ({ editor, node }: NodeViewProps) => {
         </TooltipProvider>
       ) : (
         <TooltipProvider delayDuration={0} skipDelayDuration={0}>
-          <Tooltip open={copyTooltipOpen} onOpenChange={setCopyTooltipOpen}>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                className="edgeever-code-copy-button"
-                contentEditable={false}
-                aria-label={copyLabel}
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  void handleCopy();
-                }}
-                onMouseDown={(event) => event.preventDefault()}
-              >
-                {copyLabel}
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">
-              {copyState === "idle" && editor.isEditable
-                ? t("editorToolbar.copyCodeLineHint", { shortcut: isAppleShortcutPlatform() ? "⌘C" : "Ctrl+C" })
-                : copyLabel}
-            </TooltipContent>
-          </Tooltip>
+          <div className="edgeever-code-actions" contentEditable={false}>
+            <Tooltip open={copyTooltipOpen} onOpenChange={setCopyTooltipOpen}>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  className="edgeever-code-copy-button"
+                  aria-label={copyLabel}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    void handleCopy();
+                  }}
+                  onMouseDown={(event) => event.preventDefault()}
+                >
+                  {copyLabel}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">
+                {copyState === "idle" && editor.isEditable
+                  ? t("editorToolbar.copyCodeLineHint", { shortcut: isAppleShortcutPlatform() ? "⌘C" : "Ctrl+C" })
+                  : copyLabel}
+              </TooltipContent>
+            </Tooltip>
+            {editor.isEditable && (
+              <DropdownMenu>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        className="edgeever-code-menu-button"
+                        aria-label={t("editorToolbar.codeBlockActions")}
+                        onMouseDown={(event) => event.preventDefault()}
+                      >
+                        <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </DropdownMenuTrigger>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">
+                    {t("editorToolbar.codeBlockActions")}
+                  </TooltipContent>
+                </Tooltip>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => syncNoteCodeBlockLanguages(editor, language, "all")}>
+                    {t("editorToolbar.syncCodeLanguageAll")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={language === "plaintext"}
+                    onSelect={() => syncNoteCodeBlockLanguages(editor, language, "plaintext")}
+                  >
+                    {t("editorToolbar.syncCodeLanguagePlaintext")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
         </TooltipProvider>
       )}
       {isMermaid && (
@@ -218,7 +305,7 @@ export const MermaidCodeBlock = ({ editor, node }: NodeViewProps) => {
           style={{ backgroundColor: MERMAID_THEME_PALETTES[mermaidTheme].bg }}
         >
           {!source && <p className="edgeever-mermaid-message">{t("editorToolbar.mermaidEmpty")}</p>}
-          {source && renderState === "loading" && !svg && (
+          {source && renderState !== "error" && !svg && (
             <p className="edgeever-mermaid-message">{t("editorToolbar.mermaidRendering")}</p>
           )}
           {renderState === "error" && (

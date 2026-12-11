@@ -1,4 +1,6 @@
+import { backfillMemoTitleFeed } from "../apps/api/src/memo-title-backfill.ts";
 import { runOnlineTableMigration } from "../apps/api/src/table-storage-migration.ts";
+import { backfillSearchDocumentsBatch } from "../apps/api/src/memo-search-index.ts";
 import { readSharedMemoMarkdown } from "../apps/api/src/table-memo-storage.ts";
 import { Database } from "bun:sqlite";
 import { mkdir, readdir, readFile } from "node:fs/promises";
@@ -7,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { hasBootstrapCredential } from "../apps/api/src/auth-bootstrap.ts";
 import { isUnauthenticatedAccessEnabled } from "../apps/api/src/auth-state.ts";
 import { isEdgeEverAppPath } from "../apps/api/src/app-paths.ts";
+import { isDemoModeEnabled } from "../apps/api/src/demo-mode.ts";
 import { fetchEdgeEverApp } from "../apps/api/src/index.ts";
 import { isNotebookSitePagePath, renderNotebookSitePage } from "../apps/api/src/notebook-site-page.ts";
 import { isPublicMemoSharePagePath, renderPublicMemoSharePage } from "../apps/api/src/share-page.ts";
@@ -142,11 +145,12 @@ const serve = (port, gateway = false) => Bun.serve({
       return new Response("Not Found", { status: 404 });
     }
     const loadAppShell = () => serveSelfHostedStatic(new Request(new URL("/index.html", request.url)), webDirectory);
+    const demoMode = isDemoModeEnabled(env.EDGE_EVER_DEMO_MODE);
     if (isNotebookSitePagePath(pathname)) {
-      return renderNotebookSitePage(request, storage.db, loadAppShell);
+      return renderNotebookSitePage(request, storage.db, loadAppShell, { demoMode });
     }
     if (isPublicMemoSharePagePath(pathname)) {
-      const page = await renderPublicMemoSharePage(request, storage.db, loadAppShell, readSharedMemoMarkdown);
+      const page = await renderPublicMemoSharePage(request, storage.db, loadAppShell, readSharedMemoMarkdown, { demoMode });
       if (page) return page;
     }
     if (isEdgeEverAppPath(pathname)) {
@@ -202,6 +206,8 @@ runDocumentImports();
 
 let migrationTimer;
 let migrationTick;
+let searchBackfillTimer;
+let searchBackfillTick;
 const migrateTables = () => {
   migrationTick = runOnlineTableMigration(storage.db).then(
     (state) => { if (!shuttingDown && (state.phase !== "active" || state.backfillPending)) migrationTimer = setTimeout(migrateTables, 1000); },
@@ -211,13 +217,24 @@ const migrateTables = () => {
     },
   );
 };
+const backfillSearchIndex = () => {
+  searchBackfillTick = Promise.all([backfillSearchDocumentsBatch(storage.db), backfillMemoTitleFeed(storage.db)]).then(
+    ([state, pendingTitles]) => { if (!shuttingDown && (state.remaining || pendingTitles)) searchBackfillTimer = setTimeout(backfillSearchIndex, 1000); },
+    (error) => {
+      console.warn("[self-hosted] search segmentation backfill paused", error);
+      if (!shuttingDown) searchBackfillTimer = setTimeout(backfillSearchIndex, 60_000);
+    },
+  );
+};
 migrationTimer = setTimeout(migrateTables, 1000);
+searchBackfillTimer = setTimeout(backfillSearchIndex, 1500);
 const shutdown = async (signal) => {
   if (shuttingDown) return;
   shuttingDown = true;
   if (hybragMaintenanceTimer) clearInterval(hybragMaintenanceTimer);
   if (documentImportTimer) clearInterval(documentImportTimer);
   clearTimeout(migrationTimer);
+  clearTimeout(searchBackfillTimer);
   console.log(`[self-hosted] received ${signal}; shutting down`);
 
   let forceStopTimer;
@@ -232,7 +249,7 @@ const shutdown = async (signal) => {
       }, 5_000);
     });
     await Promise.race([stopped, forcedStop]);
-    await Promise.all([hybragMaintenance, documentImports, migrationTick]);
+    await Promise.all([hybragMaintenance, documentImports, migrationTick, searchBackfillTick]);
     sqlite.exec("PRAGMA wal_checkpoint(TRUNCATE)");
     sqlite.close();
     console.log("[self-hosted] shutdown complete");

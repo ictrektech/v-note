@@ -571,72 +571,64 @@ body {
   color: inherit;
 }
 
-/* Installed theme packages only target this documented token layer. Keeping
- * the selectors here lets themes survive component refactors without gaining
- * arbitrary DOM or JavaScript access. */
+/* Installed theme packages drive the host semantic CSS variables directly via
+ * theme-runtime.ts so light/dark modes, opacity modifiers, and shadcn surfaces
+ * stay consistent without flatly overriding Tailwind utility classes. */
 html[data-edgeever-extension-theme] {
-  --radius: var(--edgeever-theme-radius, 0.5rem);
+  --edgeever-density: clamp(0.75, var(--edgeever-theme-density, 1), 1.35);
   font-family: var(--edgeever-theme-font-body, inherit);
-  font-size: var(--edgeever-theme-font-size, 100%);
+  font-size: clamp(11px, var(--edgeever-theme-font-size, 100%), 24px);
 }
 
 html[data-edgeever-extension-theme] body {
-  background: var(--edgeever-theme-background, #f8fafc);
-  color: var(--edgeever-theme-text, #0f172a);
   line-height: var(--edgeever-theme-line-height, normal);
 }
 
-html[data-edgeever-extension-theme] .bg-white,
-html[data-edgeever-extension-theme] .bg-card,
-html[data-edgeever-extension-theme] .bg-slate-50,
-html[data-edgeever-extension-theme] .bg-slate-50\/50 {
-  background-color: var(--edgeever-theme-surface, #fff);
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-surface="true"] .bg-white:not(.edgeever-theme-swatch) {
+  background-color: var(--edgeever-theme-surface);
 }
 
-html[data-edgeever-extension-theme] .bg-slate-100,
-html[data-edgeever-extension-theme] .bg-slate-100\/80,
-html[data-edgeever-extension-theme] .bg-slate-200\/50 {
-  background-color: var(--edgeever-theme-surface-muted, #f1f5f9);
+:root[data-edgeever-extension-theme] .bg-emerald-500,
+:root[data-edgeever-extension-theme] .bg-emerald-600,
+:root[data-edgeever-extension-theme] .bg-emerald-700 {
+  color: var(--edgeever-theme-accent-foreground, #ffffff);
 }
 
-html[data-edgeever-extension-theme] .text-slate-700,
-html[data-edgeever-extension-theme] .text-slate-800,
-html[data-edgeever-extension-theme] .text-slate-900,
-html[data-edgeever-extension-theme] .text-slate-950 {
-  color: var(--edgeever-theme-text, #0f172a);
+:root[data-edgeever-extension-theme] .edgeever-status-success,
+:root[data-edgeever-extension-theme] [data-status="success"] {
+  color: var(--edgeever-theme-success, var(--brand-green));
 }
 
-html[data-edgeever-extension-theme] .text-slate-400,
-html[data-edgeever-extension-theme] .text-slate-500,
-html[data-edgeever-extension-theme] .text-slate-600 {
-  color: var(--edgeever-theme-text-muted, #64748b);
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-density="true"] .edgeever-workspace-sidebar nav :is(a, button) {
+  padding-block: calc(0.45rem * var(--edgeever-density, 1));
 }
 
-html[data-edgeever-extension-theme] .border-slate-100,
-html[data-edgeever-extension-theme] .border-slate-200,
-html[data-edgeever-extension-theme] .border-slate-300,
-html[data-edgeever-extension-theme] .divide-slate-100 > :not(:last-child),
-html[data-edgeever-extension-theme] .divide-slate-200 > :not(:last-child) {
-  border-color: var(--edgeever-theme-border, #e2e8f0);
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-density="true"] .edgeever-memo-divider {
+  padding-block: calc(0.75rem * var(--edgeever-density, 1));
 }
 
-html[data-edgeever-extension-theme] .bg-emerald-500,
-html[data-edgeever-extension-theme] .bg-emerald-600,
-html[data-edgeever-extension-theme] .bg-emerald-700 {
-  background-color: var(--edgeever-theme-accent, #16a06e);
-  color: var(--edgeever-theme-accent-foreground, #fff);
+:root[data-edgeever-extension-theme] code,
+:root[data-edgeever-extension-theme] pre,
+:root[data-edgeever-extension-theme] kbd {
+  font-family: var(--edgeever-theme-font-mono, var(--font-mono));
 }
 
-html[data-edgeever-extension-theme] .text-emerald-600,
-html[data-edgeever-extension-theme] .text-emerald-700,
-html[data-edgeever-extension-theme] .text-emerald-800 {
-  color: var(--edgeever-theme-accent, #16a06e);
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-link="true"] .ProseMirror a:not(.edgeever-attachment-link):not(.edgeever-note-link),
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-link="true"] .markdown-content a {
+  color: var(--edgeever-theme-link);
+  text-decoration-color: color-mix(in srgb, var(--edgeever-theme-link) 45%, transparent);
 }
 
-html[data-edgeever-extension-theme] code,
-html[data-edgeever-extension-theme] pre,
-html[data-edgeever-extension-theme] kbd {
-  font-family: var(--edgeever-theme-font-mono, ui-monospace, monospace);
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-link="true"] .ProseMirror a:not(.edgeever-attachment-link):not(.edgeever-note-link):hover,
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-link="true"] .markdown-content a:hover {
+  color: var(--edgeever-theme-link);
+  text-decoration-color: var(--edgeever-theme-link);
+}
+
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-inline-code="true"] .ProseMirror :not(pre) > code,
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-inline-code="true"] .markdown-content :not(pre) > code {
+  background: var(--edgeever-theme-inline-code-background, rgb(var(--slate-100-rgb)));
+  color: var(--edgeever-theme-inline-code-text, hsl(var(--foreground)));
 }
 
 ::view-transition-old(root),
@@ -781,32 +773,6 @@ html[data-edgeever-extension-theme] kbd {
   border-bottom-color: var(--workspace-memo-divider) !important;
 }
 
-html[data-edgeever-extension-theme] .edgeever-workspace-shell {
-  background: var(--edgeever-theme-background, var(--workspace-canvas));
-}
-
-html[data-edgeever-extension-theme] .edgeever-workspace-sidebar,
-html[data-edgeever-extension-theme] .edgeever-workspace-memo-list {
-  border-color: var(--edgeever-theme-border, var(--workspace-divider));
-}
-
-html[data-edgeever-extension-theme] .edgeever-workspace-sidebar {
-  background: var(--edgeever-theme-surface-muted, var(--workspace-sidebar));
-}
-
-html[data-edgeever-extension-theme] .edgeever-workspace-memo-list,
-html[data-edgeever-extension-theme] .edgeever-workspace-editor {
-  background: var(--edgeever-theme-surface, var(--workspace-editor));
-}
-
-html[data-edgeever-extension-theme] .edgeever-workspace-selection {
-  background: var(--edgeever-theme-surface-muted, var(--workspace-selection));
-}
-
-html[data-edgeever-extension-theme] .edgeever-memo-divider {
-  border-bottom-color: var(--edgeever-theme-border, var(--workspace-memo-divider)) !important;
-}
-
 @media (min-width: 1024px) {
   .edgeever-workspace-grid--editor {
     grid-template-columns:
@@ -821,10 +787,6 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
 
   .edgeever-workspace-selection-desktop {
     background: var(--workspace-selection);
-  }
-
-  html[data-edgeever-extension-theme] .edgeever-workspace-selection-desktop {
-    background: var(--edgeever-theme-surface-muted, var(--workspace-selection));
   }
 }
 
@@ -1778,13 +1740,75 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
   color: rgb(148 163 184);
 }
 
+.ProseMirror .ee-inline-field[data-field-key="due"],
+.ProseMirror .ee-inline-field[data-field-key="remind"] {
+  cursor: pointer;
+}
+
+.ProseMirror .ee-inline-field[data-field-key="remind"] {
+  border-color: rgb(16 185 129 / 0.35);
+  background: rgb(236 253 245);
+  color: rgb(4 120 87);
+}
+
+:root.dark .ProseMirror .ee-inline-field[data-field-key="remind"] {
+  border-color: rgb(16 185 129 / 0.35);
+  background: rgb(6 78 59 / 0.45);
+  color: rgb(110 231 183);
+}
+
+.ProseMirror .ee-task-schedule-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin-left: 0.3rem;
+  border-radius: 0.375rem;
+  color: rgb(var(--slate-400-rgb, 148 163 184));
+  vertical-align: text-bottom;
+  opacity: 0;
+  transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease;
+  cursor: pointer;
+}
+
+.ProseMirror ul[data-type="taskList"] li[data-checked]:hover .ee-task-schedule-trigger,
+.ProseMirror ul[data-type="taskList"] li[data-checked]:focus-within .ee-task-schedule-trigger,
+.ProseMirror .ee-task-schedule-trigger:hover,
+.ProseMirror .ee-task-schedule-trigger:focus-visible {
+  opacity: 1;
+}
+
+.ProseMirror .ee-task-schedule-trigger:hover,
+.ProseMirror .ee-task-schedule-trigger:focus-visible {
+  background: rgb(var(--slate-100-rgb, 241 245 249));
+  color: rgb(var(--slate-700-rgb, 51 65 85));
+}
+
+:root.dark .ProseMirror .ee-task-schedule-trigger:hover,
+:root.dark .ProseMirror .ee-task-schedule-trigger:focus-visible {
+  background: rgb(30 41 59);
+  color: rgb(226 232 240);
+}
+
+.ProseMirror .ee-task-schedule-trigger-icon {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+@media (hover: none) {
+  .ProseMirror .ee-task-schedule-trigger {
+    opacity: 0.65;
+  }
+}
+
 .ProseMirror blockquote {
   margin: 0 0 1rem;
   border: 0;
   border-radius: 8px;
   padding: 0.75rem 1rem;
-  color: #3d4450;
-  background: #f3f5f7;
+  color: var(--edgeever-theme-blockquote-text, #3d4450);
+  background: var(--edgeever-theme-blockquote-background, #f3f5f7);
 }
 
 .ProseMirror [data-leeef-excerpt-timestamp] {
@@ -1801,7 +1825,7 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
   font-size: var(--editor-code-font-size, 0.875em);
   font-weight: 600;
   color: #1f2937;
-  font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--edgeever-theme-font-mono, "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
 }
 
 .ProseMirror pre {
@@ -1830,6 +1854,16 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
   margin: 0 0 1rem;
 }
 
+.ProseMirror .edgeever-code-actions {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
 .ProseMirror .edgeever-code-copy-button {
   position: absolute;
   top: 0.45rem;
@@ -1849,8 +1883,32 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
   transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
 }
 
+.ProseMirror .edgeever-code-actions .edgeever-code-copy-button {
+  position: static;
+  top: auto;
+  right: auto;
+}
+
+.ProseMirror .edgeever-code-menu-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(var(--slate-300-rgb) / 0.7);
+  border-radius: 6px;
+  padding: 0.28rem 0.35rem;
+  background: rgb(255 255 255 / 0.88);
+  backdrop-filter: blur(6px);
+  color: #475569;
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
 .ProseMirror .edgeever-code-copy-button:hover,
-.ProseMirror .edgeever-code-copy-button:focus-visible {
+.ProseMirror .edgeever-code-copy-button:focus-visible,
+.ProseMirror .edgeever-code-menu-button:hover,
+.ProseMirror .edgeever-code-menu-button:focus-visible {
   border-color: #1a1d21;
   color: #1a1d21;
   background: rgb(255 255 255 / 0.96);
@@ -1860,15 +1918,15 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
 
 .ProseMirror .edgeever-code-source {
   overflow-x: auto;
-  border: 1px solid rgb(var(--slate-300-rgb) / 0.6);
+  border: 1px solid var(--edgeever-theme-code-block-border, rgb(var(--slate-300-rgb) / 0.6));
   border-radius: 8px;
-  background: rgb(var(--slate-50-rgb) / 0.75);
+  background: var(--edgeever-theme-code-block-background, rgb(var(--slate-50-rgb) / 0.75));
   padding: 0.9rem 1rem;
-  color: #0f172a;
-  font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  color: var(--edgeever-theme-code-block-text, #0f172a);
+  font-family: var(--edgeever-theme-font-mono, "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace);
   font-size: 0.875em;
   white-space: pre;
-  padding-right: 5.5rem;
+  padding-right: 6.75rem;
   box-shadow: 0 1px 2px rgb(var(--slate-900-rgb) / 0.03);
 }
 
@@ -2579,93 +2637,119 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
   color: #64748b;
 }
 
-/* Show subtle H1-H6 level indicators only inside the editable rich-text canvas. */
-.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h1::before,
-.edgeever-editor[data-editor-theme="default"]:not([data-note-heading-style="numbered"]) .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h2::before,
-.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h3::before,
-.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h4::before,
-.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h5::before,
-.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h6::before {
+/* Show a borderless monospace H1-H6 level indicator in the left gutter only on the active heading line. */
+.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h1[data-active-heading="true"],
+.edgeever-editor[data-editor-theme="default"]:not([data-note-heading-style="numbered"]) .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h2[data-active-heading="true"],
+.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h3[data-active-heading="true"],
+.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h4[data-active-heading="true"],
+.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h5[data-active-heading="true"],
+.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h6[data-active-heading="true"] {
+  position: relative;
+}
+
+.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h1[data-active-heading="true"]::before,
+.edgeever-editor[data-editor-theme="default"]:not([data-note-heading-style="numbered"]) .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h2[data-active-heading="true"]::before,
+.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h3[data-active-heading="true"]::before,
+.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h4[data-active-heading="true"]::before,
+.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h5[data-active-heading="true"]::before,
+.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h6[data-active-heading="true"]::before {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 0.5rem);
   display: inline-flex;
   align-items: center;
-  margin-right: 0.45em;
-  padding: 0.125rem 0.325rem;
-  border-radius: 4px;
-  border: 1px solid rgb(var(--slate-200-rgb) / 0.9);
-  background: rgb(var(--slate-50-rgb) / 0.85);
-  color: rgb(var(--slate-400-rgb));
+  height: calc(var(--editor-body-font-size, 1rem) * var(--active-heading-line-factor, 1.55));
+  color: rgb(var(--slate-400-rgb) / 0.85);
   font-family: var(--font-mono);
-  font-size: 0.625rem;
-  font-weight: 600;
+  font-size: 0.6875rem;
+  font-weight: 500;
   line-height: 1;
-  letter-spacing: 0.04em;
-  vertical-align: middle;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
   user-select: none;
   pointer-events: none;
 }
 
-:root.dark .edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h1::before,
-:root.dark .edgeever-editor[data-editor-theme="default"]:not([data-note-heading-style="numbered"]) .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h2::before,
-:root.dark .edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h3::before,
-:root.dark .edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h4::before,
-:root.dark .edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h5::before,
-:root.dark .edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h6::before {
-  border-color: rgb(255 255 255 / 0.12);
-  background: rgb(255 255 255 / 0.05);
-  color: rgb(var(--slate-400-rgb));
+:root.dark .edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h1[data-active-heading="true"]::before,
+:root.dark .edgeever-editor[data-editor-theme="default"]:not([data-note-heading-style="numbered"]) .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h2[data-active-heading="true"]::before,
+:root.dark .edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h3[data-active-heading="true"]::before,
+:root.dark .edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h4[data-active-heading="true"]::before,
+:root.dark .edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h5[data-active-heading="true"]::before,
+:root.dark .edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h6[data-active-heading="true"]::before {
+  color: rgb(var(--slate-400-rgb) / 0.72);
 }
 
-.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h1::before {
+.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h1[data-active-heading="true"]::before {
   content: "H1";
+  --active-heading-line-factor: 1.92;
 }
 
-.edgeever-editor[data-editor-theme="default"]:not([data-note-heading-style="numbered"]) .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h2::before {
+.edgeever-editor[data-editor-theme="default"]:not([data-note-heading-style="numbered"]) .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h2[data-active-heading="true"]::before {
   content: "H2";
+  --active-heading-line-factor: 1.65;
 }
 
-.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h3::before {
+.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h3[data-active-heading="true"]::before {
   content: "H3";
+  --active-heading-line-factor: 1.5525;
 }
 
-.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h4::before {
+.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h4[data-active-heading="true"]::before {
   content: "H4";
+  --active-heading-line-factor: 1.4875;
 }
 
-.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h5::before {
+.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h5[data-active-heading="true"]::before {
   content: "H5";
+  --active-heading-line-factor: 1.42;
 }
 
-.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h6::before {
+.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h6[data-active-heading="true"]::before {
   content: "H6";
+  --active-heading-line-factor: 1.36;
 }
 
-/* Preserve the numbered H2 counter badge while surfacing H2 in its edit-only kicker. */
-.edgeever-editor[data-editor-theme="default"][data-note-heading-style="numbered"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h2::after {
+/* Clear the left accent border in bar heading style. */
+.edgeever-editor[data-editor-theme="default"][data-note-heading-style="bar"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h2[data-active-heading="true"]::before {
+  right: calc(100% + 0.45rem + 4px);
+}
+
+.edgeever-editor[data-editor-theme="default"][data-note-heading-style="bar"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h3[data-active-heading="true"]::before {
+  right: calc(100% + 0.45rem + 3px);
+}
+
+/* Preserve the numbered H2 counter badge while surfacing H2 in its active-only kicker. */
+.edgeever-editor[data-editor-theme="default"][data-note-heading-style="numbered"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h2[data-active-heading="true"]::after {
   content: "H2 · SECTION " counter(note-prose-h2, decimal-leading-zero);
 }
 
-.edgeever-editor[data-editor-theme="default"][data-note-heading-style="numbered"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h2:last-of-type::after {
+.edgeever-editor[data-editor-theme="default"][data-note-heading-style="numbered"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h2[data-active-heading="true"]:last-of-type::after {
   content: "H2 · SUMMARY";
 }
 
-.edgeever-editor[data-editor-theme="default"][data-note-heading-style="numbered"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h4::before,
-:root.dark .edgeever-editor[data-editor-theme="default"][data-note-heading-style="numbered"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h4::before {
-  border-color: rgb(17 24 39 / 0.14);
-  background: rgb(255 255 255 / 0.55);
-  color: #4b5563;
+.edgeever-editor[data-editor-theme="default"][data-note-heading-style="numbered"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h4[data-active-heading="true"]::before {
+  top: 1px;
+  --active-heading-line-factor: 1.4;
+}
+
+@media (max-width: 639px) {
+  .edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] :is(h1, h3, h4, h5, h6)[data-active-heading="true"]::before,
+  .edgeever-editor[data-editor-theme="default"]:not([data-note-heading-style="numbered"]) .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h2[data-active-heading="true"]::before {
+    content: none;
+  }
 }
 
 @media print {
-  .edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] :is(h1, h3, h4, h5, h6)::before,
-  .edgeever-editor[data-editor-theme="default"]:not([data-note-heading-style="numbered"]) .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h2::before {
+  .edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] :is(h1, h3, h4, h5, h6)[data-active-heading="true"]::before,
+  .edgeever-editor[data-editor-theme="default"]:not([data-note-heading-style="numbered"]) .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h2[data-active-heading="true"]::before {
     content: none !important;
   }
 
-  .edgeever-editor[data-editor-theme="default"][data-note-heading-style="numbered"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h2::after {
+  .edgeever-editor[data-editor-theme="default"][data-note-heading-style="numbered"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h2[data-active-heading="true"]::after {
     content: "SECTION " counter(note-prose-h2, decimal-leading-zero);
   }
 
-  .edgeever-editor[data-editor-theme="default"][data-note-heading-style="numbered"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h2:last-of-type::after {
+  .edgeever-editor[data-editor-theme="default"][data-note-heading-style="numbered"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h2[data-active-heading="true"]:last-of-type::after {
     content: "SUMMARY";
   }
 }
@@ -2790,8 +2874,8 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
 .markdown-content blockquote {
   border-left: 4px solid var(--brand-green);
   padding: 0.5rem 0 0.5rem 1rem;
-  background-color: var(--brand-green-soft);
-  color: var(--brand-green-text);
+  background-color: var(--edgeever-theme-blockquote-background, var(--brand-green-soft));
+  color: var(--edgeever-theme-blockquote-text, var(--brand-green-text));
   font-weight: 500;
   border-radius: 0 4px 4px 0;
   margin: 1.25rem auto;
@@ -2811,22 +2895,22 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
   font-size: 0.875rem;
 }
 .markdown-content pre {
-  background-color: #f7fbf8;
-  color: #1e293b;
-  border: 1px solid #d9eadf;
+  background-color: var(--edgeever-theme-code-block-background, #f7fbf8);
+  color: var(--edgeever-theme-code-block-text, #1e293b);
+  border: 1px solid var(--edgeever-theme-code-block-border, #d9eadf);
   padding: 1rem;
   border-radius: 6px;
   overflow-x: auto;
-  font-family: monospace;
+  font-family: var(--edgeever-theme-font-mono, monospace);
   font-size: 0.8rem;
   line-height: 1.5;
   margin: 1rem 0;
 }
 .markdown-content :not(pre) > code {
-  font-family: "JetBrains Mono", "Fira Code", monospace;
-  background-color: #f3f4f6;
+  font-family: var(--edgeever-theme-font-mono, "JetBrains Mono", "Fira Code", monospace);
+  background-color: var(--edgeever-theme-inline-code-background, #f3f4f6);
   box-shadow: none;
-  color: #1f2937;
+  color: var(--edgeever-theme-inline-code-text, #1f2937);
   border: 0;
   padding: 2px 6px;
   border-radius: 4px;
@@ -2875,6 +2959,20 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
   box-shadow: 0 1px 3px rgb(var(--slate-900-rgb) / 0.03);
 }
 
+/* Keep large or numerous tables editable in the DOM without laying out off-screen
+   cells during every editor measurement. Printing needs the full table height. */
+@media screen {
+  .edgeever-note-rich-editor:has(.tableWrapper ~ .tableWrapper ~ .tableWrapper ~ .tableWrapper) .tableWrapper {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 16rem;
+  }
+
+  .edgeever-note-rich-editor .tableWrapper:has(> table > tbody > tr:nth-child(100)) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 100vh;
+  }
+}
+
 .ProseMirror table,
 .markdown-content table {
   width: 100%;
@@ -2897,22 +2995,10 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
 .ProseMirror table:has(> colgroup > col:first-child:nth-last-child(-n+8)),
 .markdown-content table:not(:has(colgroup)),
 .markdown-content table:has(> colgroup > col:first-child:nth-last-child(-n+8)) {
+  --mobile-table-column-width: initial;
   table-layout: auto;
   width: 100%;
   min-width: 100%;
-}
-
-.ProseMirror table:not(:has(colgroup)) th,
-.ProseMirror table:not(:has(colgroup)) td,
-.ProseMirror table:has(> colgroup > col:first-child:nth-last-child(-n+8)) th,
-.ProseMirror table:has(> colgroup > col:first-child:nth-last-child(-n+8)) td,
-.markdown-content table:not(:has(colgroup)) th,
-.markdown-content table:not(:has(colgroup)) td,
-.markdown-content table:has(> colgroup > col:first-child:nth-last-child(-n+8)) th,
-.markdown-content table:has(> colgroup > col:first-child:nth-last-child(-n+8)) td {
-  width: auto;
-  min-width: 0;
-  max-width: none;
 }
 
 /* Release colgroup columns from the fixed variable width as well */
@@ -2928,7 +3014,7 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
 .markdown-content td {
   position: relative;
   width: var(--mobile-table-column-width, auto);
-  min-width: var(--mobile-table-column-width, 3.5rem);
+  min-width: var(--mobile-table-column-width, 0);
   max-width: var(--mobile-table-column-width, none);
   border: 0;
   border-right: 1px solid rgb(var(--slate-200-rgb) / 0.8);
@@ -2992,6 +3078,7 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
 @media (min-width: 768px) {
   .ProseMirror table:not(:has(> colgroup > col:first-child:nth-last-child(n+5))),
   .markdown-content table:not(:has(> colgroup > col:first-child:nth-last-child(n+5))) {
+    --mobile-table-column-width: initial;
     width: 100%;
     table-layout: auto;
   }
@@ -3000,15 +3087,6 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
   .markdown-content table:not(:has(> colgroup > col:first-child:nth-last-child(n+5))) col {
     width: auto !important;
     min-width: 0 !important;
-  }
-
-  .ProseMirror table:not(:has(> colgroup > col:first-child:nth-last-child(n+5))) th,
-  .ProseMirror table:not(:has(> colgroup > col:first-child:nth-last-child(n+5))) td,
-  .markdown-content table:not(:has(> colgroup > col:first-child:nth-last-child(n+5))) th,
-  .markdown-content table:not(:has(> colgroup > col:first-child:nth-last-child(n+5))) td {
-    width: auto;
-    min-width: 0;
-    max-width: none;
   }
 }
 
@@ -3078,15 +3156,15 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
 }
 
 :root.dark .ProseMirror blockquote {
-  color: hsl(var(--foreground));
-  background: rgb(255 255 255 / 0.05);
+  color: var(--edgeever-theme-blockquote-text, hsl(var(--foreground)));
+  background: var(--edgeever-theme-blockquote-background, rgb(255 255 255 / 0.05));
 }
 
 :root.dark .ProseMirror :not(pre) > code,
 :root.dark .markdown-content :not(pre) > code {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--edgeever-theme-inline-code-background, rgba(255, 255, 255, 0.08));
   box-shadow: none;
-  color: #e5e7eb;
+  color: var(--edgeever-theme-inline-code-text, #e5e7eb);
 }
 
 :root.dark .ProseMirror pre code,
@@ -3097,22 +3175,25 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
 
 :root.dark .ProseMirror pre,
 :root.dark .markdown-content pre {
-  border-color: rgb(var(--slate-200-rgb) / 0.8);
-  background: rgb(var(--slate-100-rgb) / 0.8);
-  color: hsl(var(--foreground));
+  border-color: var(--edgeever-theme-code-block-border, rgb(var(--slate-200-rgb) / 0.8));
+  background: var(--edgeever-theme-code-block-background, rgb(var(--slate-100-rgb) / 0.8));
+  color: var(--edgeever-theme-code-block-text, hsl(var(--foreground)));
 }
 
-:root.dark .ProseMirror .edgeever-code-copy-button {
-  border-color: rgb(var(--slate-200-rgb) / 0.9);
-  background: rgb(var(--slate-100-rgb) / 0.9);
-  color: rgb(var(--slate-500-rgb));
+:root:is(.dark:not([data-edgeever-code-highlight]), [data-edgeever-code-highlight="dark"]) .ProseMirror .edgeever-code-copy-button,
+:root:is(.dark:not([data-edgeever-code-highlight]), [data-edgeever-code-highlight="dark"]) .ProseMirror .edgeever-code-menu-button {
+  border-color: rgb(255 255 255 / 0.16);
+  background: rgb(24 27 34 / 0.86);
+  color: #cbd5e1;
 }
 
-:root.dark .ProseMirror .edgeever-code-copy-button:hover,
-:root.dark .ProseMirror .edgeever-code-copy-button:focus-visible {
+:root:is(.dark:not([data-edgeever-code-highlight]), [data-edgeever-code-highlight="dark"]) .ProseMirror .edgeever-code-copy-button:hover,
+:root:is(.dark:not([data-edgeever-code-highlight]), [data-edgeever-code-highlight="dark"]) .ProseMirror .edgeever-code-copy-button:focus-visible,
+:root:is(.dark:not([data-edgeever-code-highlight]), [data-edgeever-code-highlight="dark"]) .ProseMirror .edgeever-code-menu-button:hover,
+:root:is(.dark:not([data-edgeever-code-highlight]), [data-edgeever-code-highlight="dark"]) .ProseMirror .edgeever-code-menu-button:focus-visible {
   border-color: var(--brand-green);
   color: var(--brand-green-text);
-  background: rgb(var(--slate-200-rgb));
+  background: rgb(36 40 50 / 0.96);
 }
 
 :root.dark .ProseMirror .edgeever-mermaid-code-block {
@@ -3141,9 +3222,9 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
 }
 
 :root.dark .ProseMirror .edgeever-code-source {
-  border-color: rgb(var(--slate-200-rgb) / 0.8);
-  background: rgb(var(--slate-100-rgb) / 0.8);
-  color: hsl(var(--foreground));
+  border-color: var(--edgeever-theme-code-block-border, rgb(var(--slate-200-rgb) / 0.8));
+  background: var(--edgeever-theme-code-block-background, rgb(var(--slate-100-rgb) / 0.8));
+  color: var(--edgeever-theme-code-block-text, hsl(var(--foreground)));
 }
 
 :root.dark .ProseMirror .edgeever-mermaid-preview {
@@ -3170,9 +3251,9 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
 }
 
 :root.dark .markdown-content pre {
-  background-color: rgb(var(--slate-100-rgb) / 0.8);
-  border-color: rgb(var(--slate-200-rgb) / 0.8);
-  color: hsl(var(--foreground));
+  background-color: var(--edgeever-theme-code-block-background, rgb(var(--slate-100-rgb) / 0.8));
+  border-color: var(--edgeever-theme-code-block-border, rgb(var(--slate-200-rgb) / 0.8));
+  color: var(--edgeever-theme-code-block-text, hsl(var(--foreground)));
 }
 
 .edgeever-mermaid-viewer .yarl__toolbar {

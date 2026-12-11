@@ -1,4 +1,4 @@
-import { noteImportDe } from "./note-import";
+import { noteImportDe } from "./note-import/de";
 import { memoTemplateSeedTranslations } from "../memo-template-seeds";
 
 // Shared by the PWA and native mobile clients.
@@ -92,6 +92,32 @@ export const de = {
     "number": "Zahl",
     "checkbox": "Kontrollkästchen",
     "date": "Datum"
+  },
+  "whiteboard": {
+    "name": "Whiteboard",
+    "menuLabel": "Whiteboard (Excalidraw)",
+    "title": "Whiteboard-Titel",
+    "back": "Zurück zu Notizen",
+    "save": "Speichern",
+    "saving": "Wird gespeichert…",
+    "saved": "Gespeichert",
+    "unsaved": "Ungespeichert",
+    "readOnly": "Schreibgeschützt",
+    "loading": "Whiteboard wird geladen…",
+    "offline": "Verbinde dich wieder, um Whiteboard-Dateien zu speichern. Deine aktuelle Zeichenfläche bleibt erhalten.",
+    "conflict": "Dieses Whiteboard wurde anderswo aktualisiert. Vor dem Speichern neu laden.",
+    "reload": "Neu laden",
+    "error": "Whiteboard-Aktion fehlgeschlagen. Bitte erneut versuchen.",
+    "loadError": "Whiteboard-Szene konnte nicht geladen werden.",
+    "exportPng": "PNG exportieren",
+    "exportSvg": "SVG exportieren",
+    "exportFile": ".excalidraw exportieren",
+    "importFile": ".excalidraw importieren",
+    "copyImage": "Bild kopieren",
+    "copied": "Bild in die Zwischenablage kopiert",
+    "copyFailed": "Bild konnte nicht kopiert werden. Nutze PNG exportieren.",
+    "emptyCanvas": "Die Zeichenfläche ist leer. Zeichne zuerst etwas.",
+    "downloadSource": "Originalquelle herunterladen"
   },
   "poster": {
     "design": {
@@ -652,6 +678,7 @@ export const de = {
     "close": "Schließen",
     "cancel": "Abbrechen",
     "save": "Speichern",
+    "edit": "Bearbeiten",
     "delete": "Löschen",
     "loading": "Laden",
     "back": "Zurückgehen",
@@ -799,6 +826,7 @@ export const de = {
       "saving": "Wird gespeichert",
       "saved": "Formular gespeichert",
       "needField": "Wähle mindestens ein Feld aus",
+      "demoDisabled": "Öffentliche Formulare sind in der Demo-Umgebung deaktiviert.",
       "closed": "Dieses Formular ist geschlossen",
       "full": "Dieses Formular nimmt keine Antworten mehr an",
       "submitted": "Abgesendet",
@@ -1127,6 +1155,7 @@ export const de = {
     }
   },
   "notebookPane": {
+    sharedWithMe: "Für mich freigegeben",
     "notebooks": "Notizbücher",
     "workspaceFallback": "Edge-Notizen-Arbeitsbereich",
     "backToList": "Zurück zur Notizliste",
@@ -1155,7 +1184,10 @@ export const de = {
       "discardingConflicts": "Cloud-Versionen werden verwendet",
       "retry": "{{count}} Synchronisierungselemente erfordern Aufmerksamkeit",
       "pending": "{{count}} ausstehend",
-      "synced": "Synchronisiert"
+      "synced": "Synchronisiert",
+      "uploadingProgress": "Wird hochgeladen {{uploaded}} / {{total}} ({{percent}}%)",
+      "confirmingUpload": "Upload wird bestätigt…",
+      "uploadConfirmed": "Upload bestätigt: {{filename}}"
     },
     "syncDetails": {
       "title": "Synchronisierungsdetails",
@@ -1178,6 +1210,9 @@ export const de = {
       "discardDescription": "Inhalte dieses Synchronisierungselements, die noch nicht hochgeladen wurden, werden dauerhaft gelöscht. Andere Notizen und Cloud-Daten sind nicht betroffen.",
       "reportIssue": "Problem melden",
       "reportTitlePrefix": "[Sync] Desktop-Synchronisierung erfordert Aufmerksamkeit",
+      "stagedResumableTitle": "Fortsetzbare Anhangs-Uploads",
+      "stagedResumableProgress": "{{uploaded}} / {{total}} ({{percent}}%) hochgeladen, wird beim nächsten Sync fortgesetzt",
+      "stagedPendingUpload": "Wartet auf Upload ({{total}})",
       "reportPasteField": "Der Bericht ist zu lang zum automatischen Ausfüllen. Kopiere den folgenden Text in das Feld „{{field}}“ auf GitHub.",
       "reportCopyField": "Inhalt für „{{field}}“ kopieren",
       "operations": {
@@ -1203,6 +1238,10 @@ export const de = {
     }
   },
   "notebookTree": {
+    "copyId": "Notizbuch-ID kopieren",
+    "copyIdAfterSync": "Zum Kopieren der Notizbuch-ID synchronisieren",
+    "idCopied": "Notizbuch-ID kopiert: {{id}}",
+    "idCopyFailed": "Notizbuch-ID konnte nicht kopiert werden.",
     "dragNotebook": "Notizbuch „{{name}}“ verschieben",
     "expandCollapse": "Ausklappen/Einklappen",
     "collapse": "{{name}} einklappen",
@@ -1335,6 +1374,7 @@ export const de = {
       }
     },
     "imageCompressionTitle": "Notizbilder komprimieren",
+    "imageCompressionDescription": "Große Bilder vor dem Hochladen in WebP umwandeln, dabei die Breite langer Screenshots erhalten und kleine oder animierte Bilder überspringen. Deaktivieren, um Originale zu behalten.",
     "imageCompressionAria": "Notizbilder komprimieren",
     "showDescendantNotesTitle": "Notizen aus Unter-Notizbüchern anzeigen",
     "showDescendantNotesAria": "Notizen aus Unter-Notizbüchern in übergeordneten Notizbüchern anzeigen",
@@ -1342,6 +1382,12 @@ export const de = {
       "title": "Beim Systemstart ausführen",
       "aria": "EdgeEver beim Systemstart ausführen",
       "requiresApproval": "Erlauben Sie EdgeEver in den Systemeinstellungen, um die Aktivierung abzuschließen.",
+      "saveFailed": "Diese Einstellung konnte nicht gespeichert werden."
+    },
+    "menuBar": {
+      "title": "Menüleiste automatisch ausblenden",
+      "description": "Fenster-Menüleiste standardmäßig ausblenden. Zum Ein- oder Ausblenden das Tastenkürzel (Standard: Alt + 0) verwenden.",
+      "aria": "Fenster-Menüleiste automatisch ausblenden",
       "saveFailed": "Diese Einstellung konnte nicht gespeichert werden."
     },
     "spellcheckTitle": "Rechtschreibfehler unterstreichen",
@@ -1470,6 +1516,7 @@ export const de = {
       "edit": "Farben bearbeiten",
       "import": "Importieren",
       "export": "Exportieren",
+      "exportManifest": "Design-Paket exportieren",
       "reset": "Standard wiederherstellen",
       "name": "Designname",
       "background": "Hintergrund",
@@ -1586,6 +1633,10 @@ export const de = {
       "version": "Version",
       "source": "Quelle",
       "installedAt": "Installiert",
+      "downloads": "Downloads",
+      "updatedAt": "Aktualisiert",
+      "author": "Autor",
+      "category": "Kategorie",
       "networkHosts": "Deklarierte Websites (Legacy-Metadaten)"
     },
     "updates": {
@@ -1607,6 +1658,7 @@ export const de = {
     "panel": "Plugin-Panel",
     "panelDescription": "Diese Oberfläche wird von einem aktivierten, vertrauenswürdigen Plugin bereitgestellt.",
     "sources": {
+      "official": "Offiziell",
       "verified": "Verifiziert",
       "community": "Community",
       "github": "GitHub-Sideload",
@@ -1630,13 +1682,32 @@ export const de = {
       "submissionRepository": "URL des einzureichenden GitHub-Repositorys",
       "precheck": "Vorabprüfung",
       "precheckRunning": "Vorabprüfung läuft…",
-      "precheckPassed": "Vorabprüfung bestanden. Fügen Sie plugins/{{id}}.json im Community-Repository hinzu, unter Verwendung derselben Repository-URL und Plugin-ID.",
-      "openSubmission": "Einreichungsanleitung öffnen"
+      "precheckPassedReady": "Vorabprüfung bestanden. Der Entwurf für plugins/{{id}}.json wurde automatisch ausgefüllt und kann als Pull Request eingereicht werden.",
+      "precheckPassed": "Vorabprüfung bestanden. Ergänzen Sie {{fields}} in plugins/{{id}}.json und öffnen Sie einen Pull Request.",
+      "openSubmission": "Pull Request auf GitHub erstellen",
+      "searchPlaceholder": "Plugins durchsuchen…",
+      "installedOnly": "Nur installierte",
+      "count": "{{count}} Plugins angezeigt",
+      "noMatches": "Keine passenden Plugins gefunden.",
+      "installed": "Installiert",
+      "official": "Offiziell",
+      "installFromUrl": "Über URL installieren",
+      "downloadsCount": "{{count}} Downloads",
+      "updatedRelative": "Aktualisiert {{time}}",
+      "updatedJustNow": "Gerade aktualisiert",
+      "sortLabel": "Plugins sortieren",
+      "sort": {
+        "default": "Standard",
+        "downloads": "Meiste Downloads",
+        "updated": "Zuletzt aktualisiert"
+      }
     },
     "toolbar": {
       "open": "Plugins",
       "empty": "Aktivierte Plugins haben bisher keine Befehle oder Panels bereitgestellt.",
-      "manage": "Plugins und Designs verwalten"
+      "manage": "Plugins und Designs verwalten",
+      "collapseGroup": "Gruppe {{name}} einklappen",
+      "expandGroup": "Gruppe {{name}} ausklappen"
     },
     "schedules": {
       "legacyTitle": "Alte manuelle Aufgaben",
@@ -1743,7 +1814,20 @@ export const de = {
     "defaultProviderName": "Modellanbieter {{ordinal}}",
     "addProvider": "Modelldienst hinzufügen",
     "createProvider": "Dienst hinzufügen",
-    "initialModelId": "Erste Modell-ID (optional)",
+    "wizardConnectionStep": "Verbinden",
+    "wizardModelsStep": "Modelle",
+    "wizardModelsTitle": "Modelle für „{{name}}“ wählen",
+    "wizardModelsDescription": "Wählen Sie aus der gefundenen Liste die Modelle aus, die hinzugefügt werden sollen, und legen Sie ein Hauptmodell fest. Jedes ausgewählte Modell wird einzeln getestet; nach dem Hinzufügen wird das Hauptmodell zur Instanz-Voreinstellung.",
+    "wizardMainModel": "Hauptmodell",
+    "wizardTestSelected": "Auswahl testen",
+    "wizardTestRunning": "Teste…",
+    "wizardTestPassed": "Test bestanden",
+    "wizardTestFailed": "Test fehlgeschlagen",
+    "wizardSkip": "Vorerst überspringen",
+    "wizardSkipHint": "Modelle lassen sich später über die Karte dieses Dienstes ergänzen.",
+    "wizardFinish": "{{count}} Modelle hinzufügen",
+    "wizardFinishing": "Modelle werden hinzugefügt…",
+    "wizardEmptyModels": "Es wurden keine Modelle gefunden. Sie können vorerst überspringen und später manuell über die Karte des Dienstes ergänzen.",
     "deleteProviderConfirm": "„{{name}}“ und alle zugehörigen Modelle löschen?",
     "editConnection": "Verbindung bearbeiten",
     "connectionDescription": "Endpunkt und Zugangsdaten für „{{name}}“ ändern. Der Test verwendet die aktuellen Formulareingaben, ohne sie zu speichern.",
@@ -2167,7 +2251,7 @@ export const de = {
       "builtin": "Integrierter Agent",
       "builtinHint": "Verwendet die unten konfigurierten Modelldienste und Tools.",
       "local": "Lokaler Agent (ACP)",
-      "localHint": "Verbindet sich über ACP mit einem lokalen Agenten und gewährt automatisch Lese- und Schreibzugriff auf Notizen des aktuellen Kontos.",
+      "localHint": "Verbindet sich über ACP mit einem lokalen Agenten, gewährt Lese- und Schreibzugriff auf Notizen des aktuellen Kontos und übernimmt die KI-Generierung von Desktop-Plugins.",
       "adapter": "Agent",
       "codex": "Codex",
       "antigravity": "Antigravity",
@@ -2209,6 +2293,11 @@ export const de = {
       "openClawNotFound": "OpenClaw-CLI nicht gefunden",
       "openClawMissingHint": "Installieren Sie die OpenClaw-CLI und starten Sie deren Gateway. Prüfen Sie anschließend die Verbindung.",
       "openClawNoteAccessHint": "Um auf Notizen zuzugreifen, konfigurieren Sie EdgeEver MCP im OpenClaw Gateway und bestätigen Sie Instanz und Konto.",
+      "openCode": "OpenCode",
+      "openCodeNotFound": "opencode-CLI nicht gefunden",
+      "openCodeMissingHint": "opencode bringt ACP bereits mit. Installieren Sie zunächst opencode (v0.15.10 oder neuer); EdgeEver verwendet den lokalen opencode-Befehl, ein separater Adapter-Download ist nicht nötig.",
+      "openCodeCredentialsRequired": "Nicht angemeldet / Anmeldeinformationen fehlen",
+      "openCodeLoginHint": "Führen Sie im Terminal „opencode auth login“ aus, um sich beim Modellanbieter anzumelden, und prüfen Sie anschließend die Verbindung erneut.",
       "hermesAgentNotFound": "Hermes Agent-CLI nicht gefunden",
       "hermesAgentMissingHint": "Installieren Sie Hermes Agent mit dem ACP-Zusatz und stellen Sie sicher, dass hermes acp --check erfolgreich ausgeführt wird.",
       "hermesAgentSetupHint": "Konfigurieren Sie einen Modellanbieter und melden Sie sich über Hermes an (führen Sie z. B. hermes model aus). Prüfen Sie die Verbindung danach erneut.",
@@ -2326,7 +2415,6 @@ export const de = {
     "imageBuildSource": "Image-Build-Quelle",
     "containerImageSources": {
       "official-ghcr": "GitHub Container Registry (GHCR)",
-      "official-cn-mirror": "Offizieller Festlandchina-Mirror",
       "custom": "Benutzerdefiniertes Image",
       "unknown": "Unbekannt"
     },
@@ -2704,6 +2792,9 @@ export const de = {
       "toggleSidebar": {
         "label": "Seitenleiste ein-/ausblenden"
       },
+      "toggleMenuBar": {
+        "label": "Menüleiste ein-/ausblenden"
+      },
       "focusTitle": {
         "label": "Notiztitel fokussieren"
       },
@@ -2876,6 +2967,7 @@ export const de = {
     "title": "Anhang-Manager",
     "fileCount": "{{count}} Dateien",
     "imageCount": "{{count}} Bilder",
+    "showingRecentCount": "Neueste {{count}} angezeigt",
     "filters": {
       "all": "Alle",
       "image": "Bilder",
@@ -3104,7 +3196,10 @@ export const de = {
       "imageCompressing": "Bild wird komprimiert",
       "imagePreparing": "Bild wird verarbeitet",
       "waitingToUpload": "Wartet auf Upload",
-      "fileUploading": "Datei wird hochgeladen"
+      "fileUploading": "Datei wird hochgeladen",
+      "uploadingProgress": "Wird hochgeladen {{percent}}% ({{uploaded}} / {{total}})",
+      "confirmingUpload": "Wird auf Server bestätigt…",
+      "uploadConfirmed": "Upload bestätigt"
     },
     "notebookFallback": "Notizbuch",
     "saveAndBack": "Speichern und zurück zur Liste",
@@ -3335,6 +3430,7 @@ export const de = {
     "publishImageAddressFailed": "Der Bilderdienst muss aus dem Internet erreichbar sein. Veröffentlichungsplattformen können lokale oder private Adressen nicht abrufen.",
     "publishImageUploadFailed": "Das Bild konnte nicht geladen oder hochgeladen werden. Prüfe das Bild und den Bilderdienst und kopiere erneut.",
     "publishImageRenderFailed": "Das Diagramm konnte nicht gerendert werden. Prüfe den Mermaid-Code und kopiere erneut.",
+    "publishImageDemoDisabled": "Das integrierte öffentliche Bilder-Hosting ist in der Demo-Umgebung deaktiviert.",
     "outline": "Gliederung",
     "showOutline": "Gliederung anzeigen",
     "hideOutline": "Gliederung ausblenden",
@@ -3412,6 +3508,25 @@ export const de = {
     "homepageSelected": "Ausgewählte Startseite"
   },
   "sharing": {
+    publicTab: "Öffentlicher Link",
+    internalTab: "Für Benutzer freigeben",
+    internalTitle: "Interne Schreibschutz-Freigabe",
+    internalMemoHint: "Ausgewählte Benutzer dieser Instanz können diese Notiz und Anhänge schreibgeschützt ansehen.",
+    internalNotebookHint: "Ausgewählte Benutzer dieser Instanz können dieses Notizbuch (inkl. Unter-Notizbücher) und Notizen schreibgeschützt ansehen.",
+    internalSearchPlaceholder: "Benutzer- oder Anzeigenamen suchen",
+    internalAddAction: "Freigeben",
+    internalNoRecipients: "Keine anderen aktiven Benutzer zum Freigeben verfügbar.",
+    internalNoMatches: "Keine passenden Benutzer gefunden.",
+    internalSharedUsersTitle: "Freigegeben für",
+    internalEmpty: "Noch für keine Benutzer freigegeben.",
+    internalReadOnlyBadge: "Schreibgeschützt",
+    internalRevoke: "Entfernen",
+    internalShareFailed: "Interne Freigabe konnte nicht aktualisiert werden.",
+    sharedWithMeEmpty: "Es wurden noch keine Notizen für dich freigegeben.",
+    sharedWithMeOffline: "„Für mich freigegeben“ ist nur online im Schreibschutzmodus verfügbar.",
+    sharedWithMeOwner: "Von {{owner}}",
+    sharedWithMeReadOnlyHint: "Schreibgeschützte Freigabe. Bearbeitung und lokale Offline-Synchronisierung sind deaktiviert.",
+    sharedWithMeNotebooksAll: "Alle",
     "individual": "Link zu einzelner Notiz",
     "createIndividual": "Link zu einzelner Notiz erstellen",
     "qrCode": "QR-Code",
@@ -3518,8 +3633,11 @@ export const de = {
     "passwordRateLimited": "Zu viele Versuche. Bitte versuchen Sie es später noch einmal.",
     "showUpdatedAt": "Zuletzt aktualisierte Zeit anzeigen",
     "showBranding": "EdgeEver-Branding anzeigen",
-    "publishedWith": "Veröffentlicht mit EdgeEver",
+    "publishedWith": "Bereitgestellt mit EdgeEver",
+    "independentHostingNotice": "Inhalte werden unabhängig von dieser Website gehostet",
+    "demoDisabled": "Öffentliches Teilen ist in der Demo-Umgebung deaktiviert.",
     "readOnly": "Schreibgeschützte Freigabe",
+    "wideContent": "Breite Ansicht",
     "publicLoading": "Freigegebene Notiz wird geladen",
     "publicUpdated": "Aktualisiert {{time}}",
     "publicUnavailable": "Diese freigegebene Notiz ist nicht verfügbar",
@@ -3587,6 +3705,9 @@ export const de = {
     "codeBlock": "Codeblock",
     "copyCode": "Code kopieren",
     "copyCodeLineHint": "{{shortcut}} kopiert die aktuelle Zeile",
+    "codeBlockActions": "Codeblock-Aktionen",
+    "syncCodeLanguageAll": "Sprache auf alle Codeblöcke anwenden",
+    "syncCodeLanguagePlaintext": "Sprache nur auf Klartextblöcke anwenden",
     "codeCopied": "Kopiert",
     "codeCopyFailed": "Kopieren fehlgeschlagen",
     "codeLanguage": "Codesprache",
@@ -3839,6 +3960,11 @@ export const de = {
     "resetPassword": "Passwort zurücksetzen",
     "resetTitle": "Passwort für {{username}} zurücksetzen",
     "resetDescription": "Andere Sitzungen für dieses Konto werden nach dem Zurücksetzen widerrufen.",
+    "deleteTitle": "Mitglied {{username}} löschen",
+    "deleteDescription": "Beim Löschen dieses Kontos werden alle Sitzungen sofort widerrufen und der persönliche Arbeitsbereich, Notizen, Notizbücher, Tags, Freigaben und Anhänge unwiderruflich entfernt.",
+    "deleteConfirmAction": "Konto endgültig löschen",
+    "deleting": "Wird gelöscht...",
+    "deleteFailed": "Das Mitgliedskonto konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.",
     "enabled": "Aktiviert",
     "disabled": "Deaktiviert",
     "failed": "Der Kontovorgang ist fehlgeschlagen. Überprüfen Sie die Eingabe und versuchen Sie es erneut.",
@@ -4107,6 +4233,7 @@ export const de = {
   "inlineField": {
     "label": {
       "due": "Fällig",
+      "remind": "Erinnerung",
       "scheduled": "Geplant",
       "start": "Start",
       "completion": "Erledigt",
@@ -4125,6 +4252,55 @@ export const de = {
       "low": "Niedrig",
       "lowest": "Niedrigste"
     }
+  },
+  todoReminders: {
+    navTitle: "Aufgaben",
+    pageTitle: "Aufgaben & Erinnerungen",
+    subtitle: "{{pending}} offen · {{overdue}} überfällig",
+    loading: "Aufgaben werden geladen…",
+    emptyTitle: "Keine passenden Aufgaben",
+    emptyHint: "Klicke auf das Uhrensymbol in einer Aufgabenzeile oder füge [due:: YYYY-MM-DD HH:mm] [remind:: YYYY-MM-DD HH:mm] hinzu.",
+    filterPending: "Offen",
+    filterToday: "Heute",
+    filterOverdue: "Überfällig",
+    filterCompleted: "Erledigt",
+    filterAll: "Alle",
+    statusOverdue: "Überfällig",
+    statusToday: "Heute",
+    statusUpcoming: "Anstehend",
+    statusUnscheduled: "Ohne Termin",
+    statusCompleted: "Erledigt",
+    duePrefix: "Fällig",
+    remindPrefix: "Erinnerung",
+    openNote: "Notiz öffnen",
+    untitledNote: "Unbenannte Notiz",
+    toggleFailed: "Aufgabenstatus konnte nicht aktualisiert werden.",
+    enableBrowserNotifications: "Browser-Benachrichtigungen aktivieren",
+    desktopTrayHint: "Desktop-Erinnerungen erscheinen auch bei minimiertem Tray-Fenster.",
+    toolbarSchedule: "Fälligkeit & Erinnerung festlegen",
+    inlineTriggerLabel: "Termin & Erinnerung",
+    popoverTitle: "Aufgabenzeit & Erinnerung",
+    dueDateLabel: "Fälligkeitsdatum",
+    dueTimeLabel: "Fälligkeitszeit",
+    remindLabel: "Erinnerung",
+    remindPresetNone: "Keine Erinnerung",
+    remindPresetAtDue: "Zur Fälligkeit",
+    remindPreset15m: "15 Minuten vorher",
+    remindPreset1h: "1 Stunde vorher",
+    remindPreset1d: "1 Tag vorher",
+    remindPresetCustom: "Benutzerdefiniert",
+    remindDateLabel: "Erinnerungsdatum",
+    remindTimeLabel: "Erinnerungszeit",
+    quickToday: "Heute",
+    quickTomorrow: "Morgen",
+    quickNextWeek: "Nächste Woche",
+    save: "Speichern",
+    clear: "Zurücksetzen",
+    editRaw: "Text bearbeiten",
+    notificationTitle: "EdgeEver Aufgabenerinnerung",
+    notificationDueSuffix: " (Fällig {{due}})",
+    dismiss: "Verwerfen",
+    snooze15m: "In 15 Min. erinnern",
   },
   "pwa": {
     "checkingTitle": "Update wird angewendet",
