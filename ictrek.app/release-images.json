@@ -1,8 +1,8 @@
 {
-  "version": "2.36.1-vos.1",
-  "source_commit": "0aa5f6da8627ad95699dd440790dc5e6466dcf42",
+  "version": "2.49.0-vos.1",
+  "source_commit": "53a64e7f442c366d540777df6724793a43f670c7",
   "images": {
-    "VNOTE_AMD_IMAGE": "swr.cn-southwest-2.myhuaweicloud.com/ictrek/v-note:amd_2.36.1-vos.1@sha256:1b70fe6835adcb7245bac66ee7ac88c109f95030866a27edfcecf6a443087a6f",
-    "VNOTE_ARM_IMAGE": "swr.cn-southwest-2.myhuaweicloud.com/ictrek/v-note:arm_2.36.1-vos.1@sha256:381f9fdf53801695c47df20c63d9c7c973c2b631d3124e061dee8d4a7fefac33"
+    "VNOTE_AMD_IMAGE": "swr.cn-southwest-2.myhuaweicloud.com/ictrek/v-note:amd_2.49.0-vos.1@sha256:f84e50d2fa02bf505fb98b6b645b864bda1d48c839c887878276a52b703822ce",
+    "VNOTE_ARM_IMAGE": "swr.cn-southwest-2.myhuaweicloud.com/ictrek/v-note:arm_2.49.0-vos.1@sha256:1e2fb87877dee27e99f565a7031c2d5cbfda02b9c534c86c0b7ed00310439fc5"
   }
 }
