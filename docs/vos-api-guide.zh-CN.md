@@ -120,7 +120,7 @@ curl --fail-with-body "$MCP" \
   --data '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_current_user","arguments":{}}}'
 ```
 
-核对返回的账号、工作区与权限。再调用 `list_notebooks`（需 `read:notebooks`），结果为 `{notebooks: [...]}`，可以为空。例如传 `{"query":"启动"}` 调用 `search_memos`，需 `read:memos`，无匹配时返回 `{memos:[]}`。精确入参及约束见下方工具目录或 `tools/list`。重试写入前核对结果，传输中断不能说明写入是否完成。VOS 版关闭匿名分享、公开发布笔记本、匿名公开图片发布接口（`/api/v1/publish-images` 与 `/api/public/publish-images/*`）和公开收集表单（返回 `404 public_sharing_disabled`）。
+核对返回的账号、工作区与权限。再调用 `list_notebooks`（需 `read:notebooks`），结果为 `{notebooks: [...]}`，可以为空。例如传 `{"query":"启动"}` 调用 `search_memos`，需 `read:memos`，无匹配时返回 `{memos:[]}`。不限笔记本范围的完整工作区 Token（`notebookAccess: null`）还可调用 `list_connector_providers`、`create_connector` / `update_connector`、`test_connector`、`browse_connector`、`create_connector_binding` / `update_connector_binding` / `run_connector_binding` 及 `push_memo_to_connector` 配置并执行外部连接器同步（密钥只写不读，永不返回明文）。精确入参及约束见下方工具目录或 `tools/list`。重试写入前核对结果，传输中断不能说明写入是否完成。VOS 版关闭匿名分享、公开发布笔记本、匿名公开图片发布接口（`/api/v1/publish-images` 与 `/api/public/publish-images/*`）和公开收集表单（返回 `404 public_sharing_disabled`）。
 
 | HTTP / RPC | 含义和操作 |
 | --- | --- |
