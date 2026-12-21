@@ -281,10 +281,25 @@ The version bump must be the only change in its commit. The trigger tag starts
 `vos-release.yml`, which checks the recorded source revision and digests against
 the release spreadsheet,
 creates the GitHub Release and publishes its package to the VOS App Store.
-The workflow needs `FEISHU_APP_ID`, `FEISHU_APP_SECRET`, `APPSTORE_IP` and
-`APPSTORE_TOKEN` repository secrets. Monitor the workflow and verify its release
+Packaging needs `FEISHU_APP_ID` and `FEISHU_APP_SECRET`. Monitor the workflow and verify its release
 and store readback; a pushed tag alone does not mean publication succeeded.
 To retry a failed publication before a public tag exists, dispatch the workflow
 from the updated branch with its GitHub release label without the leading `v` in `retry_version`; it only accepts
 release-process changes since the image source. After GitHub publication, rerun
 the original workflow; it refuses a mismatched public tag or package.
+
+## VOS App Store publishing
+
+In GitHub Settings → Environments, restrict `vos-appstore` to branch `main`
+and tags matching `vos-v-note-v*`. Set these environment secrets before releasing.
+
+- `VOS_APPSTORE_URL` — ask the asset manager operator for the origin serving
+  `apps-prod`. Use only the scheme, host and port. Prefer HTTPS because HTTP
+  exposes the temporary store session in transit.
+- `VOS_CONSOLE_USERNAME` and `VOS_CONSOLE_PASSWORD` — use a Console account
+  from `console.ictrek.com` authorized to publish to `apps-prod`.
+
+Keep `FEISHU_APP_ID` and `FEISHU_APP_SECRET` available to the packaging job.
+The separate store job checks the GitHub asset digest, signs in through
+Console OIDC and uploads directly to the asset manager API. Check that
+`com.ictrek.v-note` appears on the stable channel and the downloaded package matches.

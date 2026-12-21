@@ -20,6 +20,9 @@ concurrency:
 
 jobs:
   preflight:
+    environment: vos-appstore
+    permissions:
+      contents: read
     if: github.event_name == 'workflow_dispatch' && inputs.retry_version == ''
     runs-on: ubuntu-latest
     steps:
@@ -44,17 +47,15 @@ jobs:
               raise SystemExit('Cannot read release spreadsheet')
           print('PASS: Feishu release spreadsheet accessible')
           PY
-      - name: Verify App Store tunnel
+      - name: Verify direct store availability
         env:
-          APPSTORE_IP: ${{ secrets.APPSTORE_IP }}
-          APPSTORE_TOKEN: ${{ secrets.APPSTORE_TOKEN }}
-        run: bash ictrek.app/scripts/appstore_tunnel.sh open
-      - name: Close App Store tunnel
-        if: always()
-        env:
-          APPSTORE_IP: ${{ secrets.APPSTORE_IP }}
-        run: bash ictrek.app/scripts/appstore_tunnel.sh close
+          STORE: ${{ secrets.VOS_APPSTORE_URL }}
+        run: curl -fsS --max-time 30 "$STORE/healthz" | grep -qx ok
+
   release:
+    outputs:
+      version: ${{ steps.source.outputs.version }}
+      public_tag: ${{ steps.source.outputs.public_tag }}
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.retry_version != '')
     runs-on: ubuntu-latest
     steps:
@@ -62,6 +63,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Check release source
+        id: source
         env:
           RETRY_VERSION: ${{ inputs.retry_version }}
         run: |
@@ -85,13 +87,15 @@ jobs:
           while IFS= read -r changed; do
             case "$changed" in
               ictrek.app/src/routers.yml|ictrek.app/src/README.zh-CN.md|ictrek.app/src/README.en.md) ;;
-              .github/workflows/vos-release.yml|ictrek.app/VERSION|ictrek.app/release-images.json|ictrek.app/scripts/verify_release_images.py|ictrek.app/scripts/test_release_images.py|ictrek.app/README.md) ;;
+              .github/workflows/vos-release.yml|ictrek.app/VERSION|ictrek.app/release-images.json|ictrek.app/scripts/check_appstore_version.py|ictrek.app/scripts/appstore_tunnel.sh|ictrek.app/scripts/verify_release_images.py|ictrek.app/scripts/test_release_images.py|ictrek.app/README.md) ;;
               *) echo "Retry changes require a new candidate: $changed" >&2; exit 1 ;;
             esac
           done < <(git diff --name-only "$SOURCE" HEAD)
           if git rev-parse -q --verify "refs/tags/${PUBLIC_TAG}^{commit}" >/dev/null; then
             [[ "$(git rev-parse "refs/tags/${PUBLIC_TAG}^{commit}")" == "$(git rev-parse HEAD)" ]] || { echo 'Public tag points to another commit' >&2; exit 1; }
           fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "public_tag=$PUBLIC_TAG" >> "$GITHUB_OUTPUT"
           echo "VOS_RELEASE_VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "VNOTE_PUBLIC_TAG=$PUBLIC_TAG" >> "$GITHUB_ENV"
           echo "VNOTE_SOURCE_COMMIT=$SOURCE" >> "$GITHUB_ENV"
@@ -140,13 +144,6 @@ jobs:
           - Add per-account hidden notebooks in All notes, custom headers for AI providers, and MCP `open_table_row_memo` with `rowMemoId` in `get_table_records`; upstream removed built-in todos and the built-in workbench in favor of plugin APIs and workspace panels.
           - Include 9 database migrations (`0115`–`0123`) applied automatically on upgrade, while preserving VOS single sign-on, HybRAG integration, Office/PDF document import, and disabled anonymous public sharing/image publication.
           NOTES
-      - name: Connect App Store
-        env:
-          APPSTORE_IP: ${{ secrets.APPSTORE_IP }}
-          APPSTORE_TOKEN: ${{ secrets.APPSTORE_TOKEN }}
-        run: bash ictrek.app/scripts/appstore_tunnel.sh open
-      - name: Guard existing App Store versions
-        run: python3 ictrek.app/scripts/check_appstore_version.py "$VOS_RELEASE_VERSION"
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -172,22 +169,50 @@ jobs:
           else
             gh release create "$PUBLIC_TAG" "ictrek.app/dist/v_note_${VERSION}_pull.tar" "ictrek.app/dist/v_note_${VERSION}_pull.tar.sha256" --verify-tag --latest --title "$PUBLIC_TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
           fi
-      - name: Publish and verify App Store package
+
+  appstore:
+    needs: release
+    permissions:
+      contents: read
+    environment: vos-appstore
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: ictrektech/V-Scheduler
+          ref: 46f05dea5388406be604d2262d23546bf79807d1
+          path: publisher
+          persist-credentials: false
+      - name: Build locked publisher and install index reader
+        run: |
+          cargo build --locked --target-dir "$RUNNER_TEMP/vos-publisher" --manifest-path publisher/ictrek.app/tools/package-tools/Cargo.toml
+          python3 -m pip install --only-binary=:all: PyYAML==6.0.3
+      - name: Verify the GitHub release and package digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release.outputs.version }}
+          PUBLIC_TAG: ${{ needs.release.outputs.public_tag }}
         run: |
           set -euo pipefail
-          VERSION="$VOS_RELEASE_VERSION"
-          response="$(curl -fsS -F "package=@ictrek.app/dist/v_note_${VERSION}_pull.tar" -F 'force=true' -F 'channel=stable' http://127.0.0.1:18899/api/appstore/apps)"
-          RESPONSE="$response" python3 -c 'import json,os; assert json.loads(os.environ["RESPONSE"]).get("code") == 0'
-          curl -fsS --max-time 30 "http://127.0.0.1:18899/api/appstore/apps/com.ictrek.v-note?version=${VERSION}" > "$RUNNER_TEMP/appstore-readback.json"
-          python3 - <<'PY'
-          import json, os, pathlib
-          record = json.loads((pathlib.Path(os.environ['RUNNER_TEMP']) / 'appstore-readback.json').read_text())
-          data = record.get('data') or {}
-          assert record.get('code') == 0 and data.get('id') == 'com.ictrek.v-note'
-          assert data.get('current_version') == os.environ['VOS_RELEASE_VERSION'] and (data.get('app_tar_gz') or {}).get('size', 0) > 0
-          PY
-      - name: Close App Store tunnel
-        if: always()
+          [[ "$(python3 ictrek.app/scripts/release_version.py package "${PUBLIC_TAG#v}")" == "$VERSION" ]]
+          export ASSET="v_note_${VERSION}_pull.tar"
+          digest="$(gh release view "$PUBLIC_TAG" --json assets --jq '.assets[] | select(.name == env.ASSET) | .digest')"
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          gh release download "$PUBLIC_TAG" --pattern "$ASSET" --output "$RUNNER_TEMP/package.tar"
+          printf '%s  %s\n' "${digest#sha256:}" "$RUNNER_TEMP/package.tar" | sha256sum -c -
+      - name: Guard existing App Store versions
         env:
-          APPSTORE_IP: ${{ secrets.APPSTORE_IP }}
-        run: bash ictrek.app/scripts/appstore_tunnel.sh close
+          VOS_APPSTORE_URL: ${{ secrets.VOS_APPSTORE_URL }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: python3 ictrek.app/scripts/check_appstore_version.py "$VERSION"
+      - name: Publish directly to apps-prod and verify stable package
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+          VOS_APPSTORE_URL: ${{ secrets.VOS_APPSTORE_URL }}
+          VOS_CONSOLE_USERNAME: ${{ secrets.VOS_CONSOLE_USERNAME }}
+          VOS_CONSOLE_PASSWORD: ${{ secrets.VOS_CONSOLE_PASSWORD }}
+        run: |
+          "$RUNNER_TEMP/vos-publisher/debug/vos-package-tools" publish-asset "$RUNNER_TEMP/package.tar" com.ictrek.v-note "$VERSION"
