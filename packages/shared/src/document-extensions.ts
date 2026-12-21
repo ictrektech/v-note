@@ -12,8 +12,12 @@ import { MergeDivider } from "./merge-divider";
 import { LeeefExcerptTimestamps } from "./leeef-excerpt-timestamps";
 import { PdfAttachment } from "./pdf-attachment";
 import { PluginEmbed } from "./plugin-embed";
+import { VideoEmbed } from "./video-embed";
+import { EmbeddedCanvas } from "./embedded-canvas";
+import { BookmarkCard } from "./bookmark-card";
 import { EmptyExternalLink } from "./empty-external-link";
 import { EdgeEverLink } from "./editor-link";
+import { EdgeEverInlineMarkdownEdit } from "./inline-markdown-edit";
 import { createEdgeEverTaskItem } from "./task-item-input";
 import { MathCodeFence } from "./mathematics-markdown";
 import { createEdgeEverMarked } from "./markdown-options";
@@ -26,6 +30,9 @@ export type CreateEdgeEverDocumentExtensionsOptions = {
   pdf?: AnyExtension | false;
   file?: AnyExtension | false;
   pluginEmbed?: AnyExtension | false;
+  videoEmbed?: AnyExtension | false;
+  embeddedCanvas?: AnyExtension | false;
+  bookmarkCard?: AnyExtension | false;
   table?: Parameters<typeof TableKit.configure>[0];
   markdown?: boolean;
 };
@@ -48,6 +55,7 @@ export const createEdgeEverDocumentExtensions = (
     : options.starterKit === undefined ? StarterKit : StarterKit.configure(options.starterKit),
   ...(options.markdown ? [EdgeEverLink] : []),
   EmptyExternalLink,
+  EdgeEverInlineMarkdownEdit,
   TaskList,
   createEdgeEverTaskItem(),
   options.table === undefined ? TableKit : TableKit.configure(options.table),
@@ -61,6 +69,9 @@ export const createEdgeEverDocumentExtensions = (
   LeeefExcerptTimestamps,
   ...createEdgeEverDetailsExtensions(),
   ...withOptional(options.pluginEmbed, PluginEmbed),
+  ...withOptional(options.videoEmbed, VideoEmbed),
+  ...withOptional(options.embeddedCanvas, EmbeddedCanvas),
+  ...withOptional(options.bookmarkCard, BookmarkCard),
   ...options.mathematics,
   MathCodeFence,
   ...(options.markdown

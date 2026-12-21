@@ -218,6 +218,25 @@ describe("database write optimizations", () => {
     sqlite.close();
   });
 
+  test("a layout table refuses both older table formats without losing its board", async () => {
+    const { database, sqlite } = createDatabase();
+    const memo = getSeedMemo(sqlite);
+    const legacy = createDefaultTableDocument();
+    const grid = { id: "grid", name: "Grid", match: "all", filters: [], sorts: [] };
+    const named = { schemaVersion: 2, fields: legacy.fields, records: legacy.records, views: [grid] };
+    const board = { ...grid, id: "board", name: "Board", layout: { type: "board", fieldId: "fld_status" } };
+    const current = { ...named, schemaVersion: 3, views: [grid, board] };
+    const save = document => updateMemoRecord(database, memo.workspace_id, memo.id,
+      { contentMarkdown: serializeTableDocument(document) }, { actorType: "user", actorId: "user_owner" }, "owner");
+    const result = await save(current);
+    expect(result.memo.contentMarkdown).toBe(serializeTableDocument(current));
+    expect((await save(named)).error).toBe("content_conflict");
+    expect((await save(legacy)).error).toBe("content_conflict");
+    expect(sqlite.query("SELECT content_markdown FROM memo_contents WHERE memo_id = ?").get(memo.id).content_markdown)
+      .toBe(result.memo.contentMarkdown);
+    sqlite.close();
+  });
+
   test("keeps a structured table intact and retires an attachment removed from it", async () => {
     const { database, sqlite } = createDatabase();
     const memo = getSeedMemo(sqlite);
@@ -384,10 +403,12 @@ describe("database write optimizations", () => {
       `INSERT INTO users (
          id, username, password_hash, display_name,
          note_body_font, note_prose_font_size, note_prose_line_height,
-         note_prose_palette, note_prose_custom_css, note_prose_custom_colors
+         note_prose_palette, note_prose_custom_css, note_prose_custom_colors,
+         note_prose_code_collapse_style, note_prose_code_collapse_min_lines
        ) VALUES (
          'user_demo_prose', 'admin', 'scrypt$placeholder', 'Demo',
-         'wenkai', 20, '2', 'violet', 'p { color: red; }', '{}'
+         'wenkai', 20, '2', 'violet', 'p { color: red; }', '{}',
+         'hidden', 8
        )`,
     ).run();
     const env = {
@@ -403,7 +424,8 @@ describe("database write optimizations", () => {
     expect(response.status).toBe(200);
     const row = sqlite.query(
       `SELECT note_body_font, note_prose_font_size, note_prose_line_height,
-              note_prose_palette, note_prose_custom_css, note_prose_custom_colors
+              note_prose_palette, note_prose_custom_css, note_prose_custom_colors,
+              note_prose_code_collapse_style, note_prose_code_collapse_min_lines
        FROM users WHERE id = 'user_demo_prose'`,
     ).get();
     expect(row).toEqual({
@@ -413,6 +435,8 @@ describe("database write optimizations", () => {
       note_prose_palette: null,
       note_prose_custom_css: null,
       note_prose_custom_colors: null,
+      note_prose_code_collapse_style: null,
+      note_prose_code_collapse_min_lines: null,
     });
     sqlite.close();
   });

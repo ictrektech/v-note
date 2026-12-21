@@ -1,29 +1,67 @@
 {
-  "version": "2.49.0",
+  "version": "2.69.0",
   "changes": {
     "en-US": [
-      "Added due dates/times and reminder scheduling for note TODO items with a dedicated 'TODO Reminders' view, desktop system notifications while running or in the tray, and in-app/browser reminder alerts on Web.",
-      "Redesigned adding an AI model service into a two-step wizard that creates the connection first, discovers available models, supports batch selection and main-model promotion, and runs sequential per-model connection tests. Thanks to @springeye (#1015).",
-      "Made the workspace plugin menu independently scrollable with a pinned bottom management action and collapsible per-plugin groups whose folded state persists locally.",
-      "Exposed the source template ID via an optional origin field on note.created plugin events when notes are created from a template. Thanks to @sivdead (#1021).",
-      "Improved opening responsiveness for heavy notes by speeding up multi-table Markdown parsing, deferring offscreen table layout on multi-table notes, and lazy-rendering Mermaid diagrams and editor dialogs on demand.",
-      "Fixed attachment uploads via one-time upload URLs (PUT /api/public/resource-uploads) failing with HTTP 500 under Bun 1.3.x in self-hosted Docker deployments."
+      "Add sidebar customization on Web and Desktop to reorder or toggle navigation entries and quick tools, with one-click reset to defaults. Thanks to @bhwa233 (#1171).",
+      "Extend structured table quick search (Ctrl/Cmd + F) in the current view with continuous pinyin matching, hidden-column and attachment-name search, and match highlighting. Thanks to @bhwa233 (#1131).",
+      "Add in-editor audio recording on Android to record and upload voice attachments directly inside notes.",
+      "Remember and prefill the last logged-in instance URL on the Android login screen after sign-out or session expiry.",
+      "Fix Android WeChat article clipping getting stuck on Creating with an unresponsive back button when rehosting multiple images.",
+      "Fix iOS Dark Mode contrast for the Done button, vector toolbar icon rendering, and the image source picker sheet layout.",
+      "Replace the built-in Workbench sidebar entry with a new workspace panel presentation in the plugin API for custom dashboards and full-width workspace views, resolving the unresponsive Workbench entry.",
+      "Allow themes to customize the color of the New Memo button via the theme API.",
+      "Skip files with invalid frontmatter during Markdown/Obsidian import and report them in the summary instead of aborting the entire import.",
+      "Fix HTTP 500 errors when creating or importing a notebook named inbox due to a reserved slug collision.",
+      "Expose open_table_row_memo and return rowMemoId from get_table_records in MCP and the built-in AI assistant for direct table row note access.",
+      "Improve note attachment reading guidance for the built-in AI assistant and ACP agents, and honor forwarded HTTPS protocols when generating resource transfer URLs behind reverse proxies.",
+      "Fix HTTP 500 errors during resumable multipart uploads on the S3 storage backend under self-hosted Bun runtimes.",
+      "Allow template creation requests from sync clients to pass a null description instead of failing with HTTP 400. Thanks to @he-can (#1183)."
     ],
     "zh-CN": [
-      "为笔记中的 TODO 待办项新增截止时间与提醒设置，提供独立的「待办提醒」聚合视图，并支持桌面端运行或托盘常驻期间的系统通知及 Web 端提醒提示。",
-      "将添加 AI 模型服务重构为两步向导：先保存连接凭据，再自动拉取可用模型列表，支持批量勾选添加、指定主模型及按模型逐一执行连通性测试。感谢 @springeye（#1015）。",
-      "工作区插件菜单新增分组列表独立滚动与底部管理入口固定布局，并支持按插件分组折叠/展开及本地状态记忆。",
-      "从模板新建笔记时向插件 note.created 事件透传可选的模板来源字段（origin.templateId），便于插件按模板应用自定义命名或分类规则。感谢 @sivdead（#1021）。",
-      "大幅提升打开复杂长笔记时的响应速度：优化含大量表格的 Markdown 分块解析与离屏表格延迟排版，并将 Mermaid 图表及编辑器弹窗改为按需懒加载。",
-      "修复自托管 Docker（Bun 1.3.x）环境下通过一次性上传地址（PUT /api/public/resource-uploads）上传附件时返回 HTTP 500 的问题。"
+      "Web 与桌面端支持自定义侧边栏导航入口和快捷工具栏的显示顺序与显隐，并支持随时恢复默认配置。感谢 @bhwa233（#1171）。",
+      "多维表格支持当前视图内快捷搜索（Ctrl/Cmd + F），支持连续拼音与首字母匹配、隐藏列与附件名检索及结果高亮。感谢 @bhwa233（#1131）。",
+      "Android 端笔记编辑器新增内置录音功能，支持直接录制音频并上传为笔记附件。",
+      "Android 端登录页自动记住并预填上次登录的实例地址，退出登录或会话失效后无需重复输入。",
+      "修复 Android 端剪藏含多张图片的微信公众号文章时持续停留在「正在创建」且返回键无响应的问题。",
+      "修复 iOS 端深色模式下的完成按钮对比度、顶部工具栏矢量图标渲染以及插入图片操作弹窗的显示问题。",
+      "移除内置「工作台」入口，改为在插件面板 API 中新增 workspace 工作区面板呈现模式，方便通过插件定制仪表盘与工作区页面，并同步解决原工作台入口点击无响应问题。",
+      "主题 API 支持自定义左上角「新建笔记」按钮的颜色，满足个性化主题配色需求。",
+      "Markdown / Obsidian 导入遇到 Frontmatter 无法解析的文件时改为跳过并汇总提示，不再中断整批导入。",
+      "修复创建或导入名为 inbox 的笔记本时因 slug 冲突返回 HTTP 500 的问题。",
+      "MCP 与内置 AI 助手新增 open_table_row_memo 工具，并在 get_table_records 结果中返回 rowMemoId，支持直接访问与编辑多维表格行笔记。",
+      "完善内置 AI 助手与 ACP Agent 读取笔记附件的指引与传输链接生成，并修复反向代理 HTTPS 环境下附件下载链接未沿用转发协议的问题。",
+      "修复自托管 Bun 环境下启用 S3 对象存储时，分片上传接口因传入 Web ReadableStream 返回 HTTP 500 的问题。",
+      "修复同步客户端创建未填写描述的笔记模板时，服务端因拒绝 null 描述字段返回 HTTP 400 的问题。感谢 @he-can（#1183）。"
     ],
     "ja": [
-      "ノート内の TODO 項目に期限日時とリマインダー設定を追加し、専用の「TODO リマインダー」一覧ビュー、デスクトップ版（起動中・トレイ常駐時）のシステム通知、Web 版のリマインダー通知に対応しました。",
-      "AI モデルサービスの追加を2ステップのウィザードに刷新し、接続作成後に利用可能なモデル一覧を自動取得して一括選択・メインモデル指定・モデル別の順次接続テストを行えるようにしました。@springeye（#1015）に感謝します。",
-      "ワークスペースのプラグインメニューでグループ一覧を個別にスクロール可能にして下部の管理メニューを固定表示とし、プラグインごとの折りたたみと状態のローカル保持に対応しました。",
-      "テンプレートからノートを新規作成した際、プラグインの note.created イベントにテンプレート元情報（origin.templateId）を渡すようにしました。@sivdead（#1021）に感謝します。",
-      "多数のテーブルを含む Markdown の分割解析高速化と画面外テーブルの遅延レイアウト、および Mermaid 図・エディターダイアログのオンデマンド遅延読み込みにより、大規模ノートを開く際の応答速度を改善しました。",
-      "セルフホスト Docker（Bun 1.3.x）環境でワンタイムアップロード URL（PUT /api/public/resource-uploads）経由の添付ファイルアップロードが HTTP 500 エラーになる問題を修正しました。"
+      "Webおよびデスクトップ版で、サイドバーのナビゲーション項目とクイックツールの並び替え・表示切替およびデフォルト復元に対応しました。@bhwa233 さんありがとうございます（#1171）。",
+      "多次元テーブルの現在ビュー内クイック検索（Ctrl/Cmd + F）を拡張し、ピンイン連続一致、非表示列・添付ファイル名検索、および一致箇所のハイライトに対応しました。@bhwa233 さんありがとうございます（#1131）。",
+      "Android版のノートエディターに録音機能を追加し、音声を直接録音して添付ファイルとしてアップロードできるようになりました。",
+      "Android版のログイン画面で前回ログインしたインスタンスURLを記憶・自動入力し、サインアウトやセッション切れ後の再入力を省けるようにしました。",
+      "Android版で複数画像を含む記事をクリップした際、「作成中」のまま進まず戻るボタンが反応しなくなる不具合を修正しました。",
+      "iOS版のダークモードにおける「完了」ボタンのコントラスト、ツールバーのベクターアイコン表示、および画像選択シートのレイアウト不具合を修正しました。",
+      "組み込みのワークベンチ項目を廃止し、プラグインAPIにworkspaceパネル表示モードを追加してカスタムダッシュボードを構築できるようにしました。あわせて従来のワークベンチ項目が反応しない問題を解消しました。",
+      "テーマAPIで「新規ノート」ボタンの色をカスタマイズできるようになりました。",
+      "Markdown / Obsidianのインポート時にFrontmatterの解析に失敗したファイルをスキップして結果に一覧表示し、全体のインポートを中断しないようにしました。",
+      "inboxという名前のノートブックを作成またはインポートする際にスラッグ競合でHTTP 500エラーになる不具合を修正しました。",
+      "MCPおよび内蔵AIアシスタントにopen_table_row_memoを追加し、get_table_recordsでrowMemoIdを返すようにしてテーブル行ノートへ直接アクセスできるようにしました。",
+      "内蔵AIアシスタントおよびACPエージェントによるノート添付ファイル読み取りの案内を改善し、リバースプロキシ配下でHTTPS転送プロトコルが添付ダウンロードURLに正しく反映されるように修正しました。",
+      "セルフホストのBun環境でS3ストレージバックエンド使用時に、マルチパートアップロードがHTTP 500エラーになる不具合を修正しました。",
+      "同期クライアントから説明がnullのテンプレートを作成した際にHTTP 400エラーになる不具合を修正しました。@he-can さんありがとうございます（#1183）。"
+    ]
+  },
+  "appStoreChanges": {
+    "en-US": [
+      "Fix Dark Mode contrast for the Done button, vector toolbar icon rendering, and the image source picker sheet layout.",
+      "Improve sync and server compatibility, including template sync and attachment transfer reliability."
+    ],
+    "zh-CN": [
+      "修复深色模式下的完成按钮对比度、顶部工具栏矢量图标渲染以及插入图片操作弹窗的显示问题。",
+      "提升同步与服务端兼容性，修复模板同步与附件传输场景下的请求失败问题。"
+    ],
+    "ja": [
+      "ダークモードにおける「完了」ボタンのコントラスト、ツールバーのベクターアイコン表示、および画像選択シートのレイアウト不具合を修正しました。",
+      "同期およびサーバー互換性を改善し、テンプレート同期や添付ファイル転送時のエラーを修正しました。"
     ]
   }
 }

@@ -1,6 +1,9 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   AI_ASSISTANT_LAST_ACTION_STORAGE_KEY,
+  parseStartupNotebookPreference,
+  startupNotebookStorageKeys,
+  type StartupNotebookPreference,
   parseAiAssistantLastActionStore,
   serializeAiAssistantLastActionStore,
   type AiAssistantLastActionPreference,
@@ -10,8 +13,10 @@ import {
 const MEMO_LIST_DENSITY_KEY = "edgeever.mobile.memoListDensity";
 const IMAGE_COMPRESSION_KEY = "edgeever.mobile.imageCompressionEnabled";
 const SHOW_DESCENDANT_NOTES_KEY = "edgeever.mobile.showDescendantNotes";
+const TAP_BODY_TO_EDIT_KEY = "edgeever.mobile.tapBodyToEdit";
 const LOCALE_PREFERENCE_KEY = "edgeever.mobile.localePreference";
 const THEME_PREFERENCE_KEY = "edgeever.mobile.themePreference";
+const LAST_INSTANCE_URL_KEY = "edgeever.mobile.lastInstanceUrl";
 
 export type MobileMemoListDensity = "preview" | "compact";
 export type MobileLocalePreference = "system" | "zh-CN" | "zh-TW" | "en-US" | "ja" | "pl" | "ru" | "es" | "de" | "fr";
@@ -43,6 +48,18 @@ export const readMobileShowDescendantNotes = async () => {
 };
 
 export const writeMobileShowDescendantNotes = (enabled: boolean) => AsyncStorage.setItem(SHOW_DESCENDANT_NOTES_KEY, enabled ? "true" : "false");
+
+export const readMobileTapBodyToEdit = async (): Promise<boolean> => {
+  try {
+    const value = await AsyncStorage.getItem(TAP_BODY_TO_EDIT_KEY);
+    return value === "true";
+  } catch {
+    return false;
+  }
+};
+
+export const writeMobileTapBodyToEdit = (enabled: boolean) =>
+  AsyncStorage.setItem(TAP_BODY_TO_EDIT_KEY, enabled ? "true" : "false");
 
 // Resolves to the value that is actually stored, so the list never shows a scope
 // that would silently revert on the next launch.
@@ -95,3 +112,34 @@ export const writeMobileAiAssistantLastAction = (
       );
     })
     .catch(() => undefined);
+
+export const readMobileStartupNotebookState = async (scope: string) => {
+  const keys = startupNotebookStorageKeys(scope);
+  try {
+    const [raw, recent] = await Promise.all([AsyncStorage.getItem(keys.preference), AsyncStorage.getItem(keys.recent)]);
+    return { preference: parseStartupNotebookPreference(raw), recent: recent || null };
+  } catch {
+    return { preference: parseStartupNotebookPreference(null), recent: null };
+  }
+};
+
+export const writeMobileStartupNotebookPreference = (scope: string, preference: StartupNotebookPreference) =>
+  AsyncStorage.setItem(startupNotebookStorageKeys(scope).preference, JSON.stringify(preference));
+
+export const rememberMobileNotebook = (scope: string, notebookId: string | null) =>
+  AsyncStorage.setItem(startupNotebookStorageKeys(scope).recent, notebookId ?? "").catch(() => undefined);
+
+export const readMobileLastInstanceUrl = async (): Promise<string> => {
+  try {
+    const value = await AsyncStorage.getItem(LAST_INSTANCE_URL_KEY);
+    return value?.trim() ?? "";
+  } catch {
+    return "";
+  }
+};
+
+export const writeMobileLastInstanceUrl = async (url: string): Promise<void> => {
+  const normalized = url.trim();
+  if (!normalized) return;
+  await AsyncStorage.setItem(LAST_INSTANCE_URL_KEY, normalized).catch(() => undefined);
+};

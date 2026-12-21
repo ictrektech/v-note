@@ -38,6 +38,39 @@ export const ChevronDown = createIcon("chevron-down");
 export const ChevronUp = createIcon("chevron-up");
 export const ChevronLeft = createIcon("chevron-left");
 export const ChevronRight = createIcon("chevron-right");
+export const ChevronsDownUp = ({ color, size = 20, ...props }: VectorIconProps) => {
+  const { resolvedTheme } = useMobileTheme();
+  const stroke = resolveMobileThemeColor(color, resolvedTheme) ?? "#000000";
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...props}>
+      <Path d="M7 20L12 15L17 20" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M7 4L12 9L17 4" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+};
+export const ChevronsUpDown = ({ color, size = 20, ...props }: VectorIconProps) => {
+  const { resolvedTheme } = useMobileTheme();
+  const stroke = resolveMobileThemeColor(color, resolvedTheme) ?? "#000000";
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...props}>
+      <Path d="M7 15L12 20L17 15" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M7 9L12 4L17 9" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+};
+export const ListTree = ({ color, size = 20, ...props }: VectorIconProps) => {
+  const { resolvedTheme } = useMobileTheme();
+  const stroke = resolveMobileThemeColor(color, resolvedTheme) ?? "#000000";
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...props}>
+      <Path d="M21 12H13" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M21 6H8" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M21 18H13" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M3 6V10C3 11.1 3.9 12 5 12H8" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M3 10V16C3 17.1 3.9 18 5 18H8" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+};
 export const Code = createIcon("code");
 export const Cloud = createIcon("cloud");
 export const Copy = createIcon("copy");
@@ -76,6 +109,7 @@ export const Link = createIcon("link");
 export const List = createIcon("list");
 export const LockKeyhole = createIcon("lock");
 export const LogOut = createIcon("log-out");
+export const Mic = createIcon("mic");
 export const Moon = createIcon("moon");
 export const Merge = createIcon("git-merge");
 export const MessageSquare = createIcon("message-square");
@@ -84,13 +118,17 @@ export const Minus = createIcon("minus");
 export const MoreHorizontal = createIcon("more-horizontal");
 export const MoreVertical = createIcon("more-vertical");
 export const Music = createIcon("music");
+export const Pause = createIcon("pause");
 export const Pencil = createIcon("edit-2");
 export const Pin = createIcon("bookmark");
+export const Play = createIcon("play");
+export const PlayCircle = createIcon("play-circle");
 export const Plus = createIcon("plus");
 export const Quote = createIcon("message-square");
 export const RefreshCw = createIcon("refresh-cw");
 export const RotateCcw = createIcon("rotate-ccw");
 export const Search = createIcon("search");
+export const Sliders = createIcon("sliders");
 export const Share2 = createIcon("share-2");
 export const ShieldCheck = createIcon("shield");
 export const SlidersHorizontal = createIcon("sliders");

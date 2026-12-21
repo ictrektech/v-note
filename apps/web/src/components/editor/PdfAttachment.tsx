@@ -1,10 +1,15 @@
+import { Suspense } from "react";
 import {
   getAttachmentFilenameFromLabel,
   PdfAttachment as BasePdfAttachment,
   resolvePdfDisplayMode,
 } from "@edgeever/shared";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import { PdfViewer } from "@/components/pdf/PdfViewer";
+import { lazyWithRetry } from "@/lib/lazy-with-retry";
+
+const PdfViewer = lazyWithRetry(() =>
+  import("@/components/pdf/PdfViewer").then((module) => ({ default: module.PdfViewer })),
+);
 
 const PdfAttachmentNodeView = ({ node, updateAttributes }: NodeViewProps) => {
   const url = typeof node.attrs.url === "string" ? node.attrs.url : "";
@@ -22,14 +27,16 @@ const PdfAttachmentNodeView = ({ node, updateAttributes }: NodeViewProps) => {
       data-file-url={url}
       contentEditable={false}
     >
-      <PdfViewer
-        url={url}
-        label={label}
-        filename={typeof node.attrs.filename === "string" ? node.attrs.filename : undefined}
-        byteSize={node.attrs.byteSize}
-        expanded={displayMode === "inline"}
-        onExpandedChange={(expanded) => updateAttributes({ displayMode: expanded ? "inline" : "compact" })}
-      />
+      <Suspense fallback={null}>
+        <PdfViewer
+          url={url}
+          label={label}
+          filename={typeof node.attrs.filename === "string" ? node.attrs.filename : undefined}
+          byteSize={node.attrs.byteSize}
+          expanded={displayMode === "inline"}
+          onExpandedChange={(expanded) => updateAttributes({ displayMode: expanded ? "inline" : "compact" })}
+        />
+      </Suspense>
     </NodeViewWrapper>
   );
 };

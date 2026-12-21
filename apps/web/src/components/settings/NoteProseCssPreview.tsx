@@ -6,7 +6,7 @@ import { NOTE_PROSE_CSS_PREVIEW_DARK_CLASS, previewNoteProseCss } from "@/lib/cs
 const previewBaseCss = `
 :host { display: block; }
 .edgeever-editor {
-  background: #f8fafb;
+  background: #fcfcfd;
   color: #27272a;
 }
 .${NOTE_PROSE_CSS_PREVIEW_DARK_CLASS} .edgeever-editor {
@@ -21,10 +21,10 @@ const previewBaseCss = `
   line-height: var(--preview-line-height, 1.65);
 }
 .ProseMirror h1 {
-  margin: 0 0 0.85rem;
-  font-size: 1.5em;
+  margin: 0 0 0.9rem;
+  font-size: 1.875em;
   font-weight: 650;
-  line-height: 1.28;
+  line-height: 1.26;
   letter-spacing: -0.02em;
 }
 .ProseMirror p { margin: 0; }

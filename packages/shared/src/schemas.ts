@@ -1,7 +1,9 @@
 import { isValidMemoShareSlug, PUBLISHED_NOTE_BODY_FONTS } from "./sharing";
 import { z } from "zod";
+import type { TableSelectColor } from "./table-select-color";
 import {
   MAX_NOTE_PROSE_CSS_BYTES,
+  NOTE_PROSE_CODE_COLLAPSE_STYLES,
   NOTE_PROSE_PALETTE_CHOICES,
 } from "./note-prose";
 import {
@@ -20,6 +22,7 @@ import {
 } from "./ai-assistant";
 import { AI_MODEL_OUTPUT_BUDGET_LIMITS, type AiModelOutputBudgetField } from "./ai-output-budgets";
 import { AI_MODEL_CAPABILITY_MAX_TOKENS, AI_MODEL_CAPABILITY_SOURCES } from "./ai-model-capabilities";
+import { normalizeAiRequestHeaders, validateAiRequestHeaders } from "./ai-request-headers";
 
 export const NotebookCreateSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -37,6 +40,7 @@ export const NotebookUpdateSchema = z.object({
   isBold: z.boolean().optional(),
   iconInverted: z.boolean().optional(),
   rowInverted: z.boolean().optional(),
+  hiddenFromAllNotes: z.boolean().optional(),
 });
 
 export const MemoCreateSchema = z.object({
@@ -66,7 +70,7 @@ export const MemoUpdateSchema = z.object({
 
 export const TemplateCreateSchema = z.object({
   name: z.string().trim().min(1).max(160),
-  description: z.string().trim().max(500).optional(),
+  description: z.string().trim().max(500).nullable().optional(),
   memoId: z.string().trim().min(1).optional(),
   title: z.string().trim().max(160).nullable().optional(),
   contentMarkdown: z.string().optional(),
@@ -410,6 +414,17 @@ export const AiTranscriptionDefaultModelUpdateSchema = z.object({
   modelConfigId: z.string().trim().min(1).nullable(),
 });
 
+export const AiCustomHeadersSchema = z.record(z.string(), z.string()).superRefine((value, context) => {
+  const result = validateAiRequestHeaders(value);
+  if (!result.ok) {
+    context.addIssue({
+      code: "custom",
+      path: result.header ? [result.header] : [],
+      message: `Invalid AI request header: ${result.issue}`,
+    });
+  }
+}).transform((value) => normalizeAiRequestHeaders(value) ?? {});
+
 const AiProviderConfigFieldsSchema = z.object({
   provider: AiProviderSchema,
   displayName: z.string().trim().min(1).max(80),
@@ -420,10 +435,12 @@ const AiProviderConfigFieldsSchema = z.object({
 export const AiProviderConfigCreateSchema = AiProviderConfigFieldsSchema.extend({
   apiKey: z.string().min(1).max(4096),
   initialModelId: z.string().trim().min(1).max(200).optional(),
+  customHeaders: AiCustomHeadersSchema.optional(),
 });
 
 export const AiProviderConfigUpdateSchema = AiProviderConfigFieldsSchema.extend({
   apiKey: z.string().min(1).max(4096).optional(),
+  customHeaders: AiCustomHeadersSchema.nullable().optional(),
 });
 
 export const AiProviderConnectionTestSchema = z.object({
@@ -431,6 +448,7 @@ export const AiProviderConnectionTestSchema = z.object({
   provider: AiProviderSchema.optional(),
   baseUrl: AiBaseUrlSchema.optional(),
   apiKey: z.string().min(1).max(4096).optional(),
+  customHeaders: AiCustomHeadersSchema.optional(),
 });
 
 const aiModelOutputBudget = (field: AiModelOutputBudgetField) => z.number()
@@ -640,6 +658,8 @@ export const NoteProseUpdateSchema = z.object({
     light: noteProseCustomColorSetSchema,
     dark: noteProseCustomColorSetSchema,
   }).nullable().optional(),
+  codeCollapseStyle: z.enum(NOTE_PROSE_CODE_COLLAPSE_STYLES).nullable().optional(),
+  codeCollapseMinLines: z.union([z.literal(0), z.literal(4), z.literal(8), z.literal(12)]).nullable().optional(),
 }).refine((input) => Object.values(input).some((value) => value !== undefined), {
   message: "At least one field is required.",
 });
@@ -683,9 +703,10 @@ export type TableFormSettings = {
 export type PublicTableFormField = {
   id: string;
   name: string;
-  type: "text" | "number" | "checkbox" | "date" | "select" | "url" | "attachment";
+  type: "text" | "number" | "checkbox" | "date" | "datetime" | "select" | "multiSelect" | "url" | "attachment";
   required: boolean;
   options?: string[];
+  optionColors?: Record<string, TableSelectColor>;
 };
 
 export type PublicTableForm = {

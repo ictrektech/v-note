@@ -1,5 +1,6 @@
+import { WorkspaceApp, EditorPane, NotebookPane } from "@/lib/workspace-panes";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Navigate, Route, Routes, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { PwaUpdateNotice } from "@/components/PwaUpdateNotice";
@@ -13,6 +14,7 @@ import {
   cacheDesktopSession,
   clearCachedDesktopSession,
   getConfiguredDesktopApiBaseUrl,
+  getInitialDesktopWorkspaceSession,
   getWorkspaceSession,
   saveDesktopApiBaseUrl,
 } from "@/lib/api";
@@ -32,7 +34,25 @@ const EvernoteImportGuidePane = lazy(() =>
 );
 const TotpRebindScreen = lazy(() => import("@/components/TotpRebindScreen").then((module) => ({ default: module.TotpRebindScreen })));
 const LoginScreen = lazy(() => import("@/components/LoginScreen").then((module) => ({ default: module.LoginScreen })));
-const WorkspaceApp = lazy(() => import("@/components/WorkspaceApp").then((module) => ({ default: module.WorkspaceApp })));
+const WORKSPACE_HINT = "edgeever.workspace-visited";
+const sessionOptions = { queryKey: ["auth", "session"], queryFn: getWorkspaceSession, retry: false };
+
+export function warmWebWorkspace(client: QueryClient) {
+  // The mounted query shares this in-flight request with language initialization.
+  void client.prefetchQuery(sessionOptions);
+  try {
+    if (!localStorage.getItem(WORKSPACE_HINT)) return;
+  } catch {
+    return;
+  }
+  // The hint carries no identity. Only open the database connection here.
+  // Reading records and mounting the workspace still require a valid session.
+  void WorkspaceApp.preload().catch(() => undefined);
+  void NotebookPane.preload().catch(() => undefined);
+  if (location.pathname === "/" || location.pathname.startsWith("/notes/")) void EditorPane.preload().catch(() => undefined);
+  void import("@/lib/local-db").then(({ localDb }) => localDb.open()).catch(() => undefined);
+}
+
 const PublicNotebookSharePage = lazy(() => import("@/components/PublicNotebookSharePage").then(module => ({ default: module.PublicNotebookSharePage })));
 const PublicSharePage = lazy(() => import("@/components/PublicSharePage").then((module) => ({ default: module.PublicSharePage })));
 const PublicTableFormPage = lazy(() => import("@/components/PublicTableFormPage").then((module) => ({ default: module.PublicTableFormPage })));
@@ -77,11 +97,21 @@ const AuthenticatedWorkspace = ({ siteManagement = false }: { siteManagement?: b
   const configuredDesktopApiBaseUrl = getConfiguredDesktopApiBaseUrl();
 
   const sessionQuery = useQuery({
-    queryKey: ["auth", "session"],
-    queryFn: getWorkspaceSession,
+    ...sessionOptions,
+    initialData: getInitialDesktopWorkspaceSession,
+    initialDataUpdatedAt: 0,
     enabled: !desktopBridge?.isAvailable || Boolean(configuredDesktopApiBaseUrl),
-    retry: false,
   });
+
+  useEffect(() => {
+    if (desktopBridge?.isAvailable || siteManagement || !sessionQuery.data) return;
+    try {
+      if (sessionQuery.data.authenticated) localStorage.setItem(WORKSPACE_HINT, "1");
+      else localStorage.removeItem(WORKSPACE_HINT);
+    } catch {
+      // Storage can be disabled without affecting sign-in.
+    }
+  }, [desktopBridge?.isAvailable, siteManagement, sessionQuery.data]);
 
   const desktopAccountId = sessionQuery.data?.authenticated ? sessionQuery.data.user?.id ?? null : null;
   const isDemoSession = sessionQuery.data?.demoMode ?? false;
@@ -322,6 +352,7 @@ const AuthenticatedWorkspace = ({ siteManagement = false }: { siteManagement?: b
       )}
       <Suspense fallback={<AuthLoadingScreen />}>
         {siteManagement ? <NotebookSiteManagementPage /> : <WorkspaceApp
+          key={JSON.stringify([getConfiguredDesktopApiBaseUrl(), session.user?.id])}
           authRequired={session.authRequired}
           demoMode={session.demoMode}
           isLoggingOut={logoutMutation.isPending}
@@ -366,6 +397,7 @@ export const App = () => {
           ) : null}
           <Route path={EVERNOTE_MIGRATION_PATH} element={<EvernoteMigrationRoute />} />
           <Route path="/" element={<AuthenticatedWorkspace />} />
+          <Route path="/notes/:memoId" element={<AuthenticatedWorkspace />} />
           <Route path="/settings" element={<AuthenticatedWorkspace />} />
           {isVosBuild ? (
             <Route path="/api-guide" element={<Suspense fallback={<AuthLoadingScreen />}><VosApiGuide /></Suspense>} />
@@ -378,6 +410,8 @@ export const App = () => {
           <Route path="/templates" element={<AuthenticatedWorkspace />} />
           <Route path="/ai-prompts" element={<AuthenticatedWorkspace />} />
           <Route path="/execution-center" element={<AuthenticatedWorkspace />} />
+          <Route path="/assets" element={<AuthenticatedWorkspace />} />
+          <Route path="/tags" element={<AuthenticatedWorkspace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         <PwaUpdateNotice />

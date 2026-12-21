@@ -18,6 +18,8 @@ export * from "./memo-content-style";
 export * from "./memo-safety";
 export * from "./memo-timestamps";
 export * from "./notebooks";
+export * from "./notebook-appearance";
+export * from "./startup-notebook";
 export * from "./pdf-attachment";
 export * from "./poster";
 export * from "./public-demo";

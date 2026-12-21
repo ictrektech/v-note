@@ -33,6 +33,7 @@ export * from "./note-links";
 export * from "./note-prose";
 export * from "./note-prose-css";
 export * from "./notebooks";
+export * from "./startup-notebook";
 export * from "./notebook-appearance";
 export * from "./revision-diff";
 export * from "./resource-links";
@@ -49,6 +50,13 @@ export * from "./diagram-canvas";
 export * from "./infographic";
 export * from "./infographic-syntax";
 export * from "./table";
+export * from "./table-formula-text";
+export {
+  extractClipboardTable,
+  parseHtmlTable,
+  promoteFirstRowTableHeader,
+  type ClipboardTableExtraction,
+} from "./markdown-table";
 export * from "./diagram-palette";
 export * from "./diagram-flowchart-style";
 export * from "./diagram-architecture-style";
@@ -73,6 +81,7 @@ export * from "./front-matter";
 
 export * from "./poster";
 export * from "./whiteboard";
+export * from "./embedded-canvas";
 
 export * from "./poster-fonts";
 export * from "./poster-platforms";
@@ -91,4 +100,5 @@ export * from "./publish-image";
 export * from "./table-sync";
 export * from "./client-id";
 export * from "./template-title";
+export * from "./tool-visual-output";
 export * from "./connectors";

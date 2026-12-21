@@ -120,8 +120,15 @@ describe("resource drops across the editor canvas", () => {
 
 describe("editor outline demo preference wiring", () => {
   test("defaults outline to expanded in demo mode when unset and resets on demo restore", () => {
-    const editorSource = readFileSync(new URL("../EditorPane.tsx", import.meta.url), "utf8");
-    const workspaceSource = readFileSync(new URL("../WorkspaceApp.tsx", import.meta.url), "utf8");
+    const editorSource = [
+      readFileSync(new URL("../EditorPane.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("./EditorPaneHeader.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("./useEditorPanePreferences.ts", import.meta.url), "utf8"),
+    ].join("\n");
+    const workspaceSource = [
+      readFileSync(new URL("../WorkspaceApp.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("../../hooks/useWorkspaceRuntimeEffects.ts", import.meta.url), "utf8"),
+    ].join("\n");
 
     expect(editorSource).toContain("readEditorOutlineCollapsedPreference({ defaultCollapsed: !demoMode })");
     expect(workspaceSource).toContain("demoMode={demoMode}");
@@ -129,10 +136,21 @@ describe("editor outline demo preference wiring", () => {
   });
 });
 
+const readOutlineSource = () => [
+  readFileSync(new URL("../EditorOutline.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./useEditorOutlineState.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./useOutlineHoverPreview.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./EditorOutlineDrawer.tsx", import.meta.url), "utf8"),
+].join("\n");
+
 describe("collapsed outline entry", () => {
   test("pins the collapsed mini-rail and hover preview to the editor pane instead of the scrolling note", () => {
-    const editorSource = readFileSync(new URL("../EditorPane.tsx", import.meta.url), "utf8");
-    const outlineSource = readFileSync(new URL("../EditorOutline.tsx", import.meta.url), "utf8");
+    const editorSource = [
+      readFileSync(new URL("../EditorPane.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("./EditorPaneHeader.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("./EditorPaneCanvas.tsx", import.meta.url), "utf8"),
+    ].join("\n");
+    const outlineSource = readOutlineSource();
 
     expect(editorSource).toContain('data-editor-outline-anchor="collapsed"');
     expect(editorSource).toContain("collapsedAnchor={collapsedOutlineAnchor}");
@@ -143,14 +161,14 @@ describe("collapsed outline entry", () => {
   });
 
   test("keeps airy rail bar spacing and a right-edge hover bridge for scrollbar overshoots", () => {
-    const outlineSource = readFileSync(new URL("../EditorOutline.tsx", import.meta.url), "utf8");
+    const outlineSource = readOutlineSource();
 
     expect(outlineSource).toContain("max-h-full min-h-48 flex-col items-end justify-center gap-3");
     expect(outlineSource).toContain("RAIL_SAFE_ZONE_PADDING");
   });
 
   test("keeps the collapsed rail footprint clear of code-block actions inside the compact reading gutter", () => {
-    const outlineSource = readFileSync(new URL("../EditorOutline.tsx", import.meta.url), "utf8");
+    const outlineSource = readOutlineSource();
 
     expect(outlineSource).toContain("py-4 pl-0.5 pr-2.5");
     expect(outlineSource).not.toContain("lg:pl-8");
@@ -158,14 +176,33 @@ describe("collapsed outline entry", () => {
   });
 
   test("throttles scroll tracking with requestAnimationFrame and avoids per-frame launcher polling", () => {
-    const editorSource = readFileSync(new URL("../EditorPane.tsx", import.meta.url), "utf8");
-    const outlineSource = readFileSync(new URL("../EditorOutline.tsx", import.meta.url), "utf8");
+    const editorSource = [
+      readFileSync(new URL("../EditorPane.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("./EditorPaneHeader.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("./EditorPaneCanvas.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("./useEditorFocusZoomAndLayout.ts", import.meta.url), "utf8"),
+    ].join("\n");
+    const outlineSource = readOutlineSource();
 
     expect(outlineSource).toContain("requestAnimationFrame(updateFromScroll)");
     expect(outlineSource).toContain("findActiveOutlineItem");
     expect(outlineSource).toContain("normalizeWheelDelta");
     expect(editorSource).not.toContain("animationFrame: true");
     expect(editorSource).toContain("overscroll-y-contain overflow-y-auto lg:[scrollbar-gutter:stable_both-edges]");
+  });
+
+  test("exposes a compact drawer outline trigger when the sidebar outline is hidden on mobile or narrow panes", () => {
+    const editorSource = [
+      readFileSync(new URL("../EditorPane.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("./EditorPaneHeader.tsx", import.meta.url), "utf8"),
+    ].join("\n");
+    const outlineSource = readOutlineSource();
+
+    expect(editorSource).toContain("showCompactDocumentOutline");
+    expect(editorSource).toContain("<EditorOutlineDrawer");
+    expect(outlineSource).toContain('data-editor-outline-trigger="drawer"');
+    expect(outlineSource).toContain('data-editor-outline="drawer"');
+    expect(outlineSource).toContain("expandClosedDetailsAncestors");
   });
 });
 

@@ -1,10 +1,12 @@
+import { isWorkspaceNavigation } from "./src/lib/workspace-route.ts";
 import { automaticPosterThumbnails } from "./poster-thumbnails.ts";
+import { pdfjsWasmAssets } from "./pdfjs-wasm.ts";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { resolveDeploymentBuildMetadata } from "@edgeever/shared/deployment-metadata";
 import { POSTER_RENDER_EVENTS_PATH } from "@edgeever/shared/poster-render-events";
 import { execSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { fileURLToPath, URL } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
@@ -98,6 +100,29 @@ const OPTIONAL_CHUNK_WARNING_LIMIT_KB = 1_700;
 const TARGET_VENDOR_CHUNK_BYTES = 450 * 1024;
 const releaseTimestamp = resolveReleaseTimestamp(process.env.EDGE_EVER_RELEASED_AT) || readLatestReleaseCommitTimestamp();
 const deploymentMetadata = resolveDeploymentBuildMetadata(process.env);
+// Walk static imports, including chunks omitted from HTML modulepreload hints.
+// Dynamic editors remain on demand. Only the workspace entry is warmed.
+const shellAssets = new Set<string>();
+const collectShellAssets: Plugin = {
+  name: "edgeever-shell-assets",
+  apply: "build",
+  generateBundle(_, bundle) {
+    shellAssets.clear();
+    const visit = (file: string) => {
+      const chunk = bundle[file];
+      if (!chunk || chunk.type !== "chunk" || shellAssets.has(file)) return;
+      shellAssets.add(file);
+      for (const css of chunk.viteMetadata?.importedCss ?? []) shellAssets.add(css);
+      for (const dependency of chunk.imports) visit(dependency);
+    };
+    for (const chunk of Object.values(bundle)) {
+      if (chunk.type !== "chunk") continue;
+      if (chunk.isEntry && chunk.name === "app") visit(chunk.fileName);
+      if (chunk.name === "WorkspaceApp") shellAssets.add(chunk.fileName);
+    }
+  },
+};
+
 const isDesktopBuild = process.env.EDGE_EVER_DESKTOP_BUILD === "1";
 const isVosBuild = process.env.VITE_VOS === "true";
 const vosBasePath = (process.env.VITE_VOS_BASE_PATH || "/app/com.ictrek.v-note/").replace(/\/?$/, "/");
@@ -144,10 +169,10 @@ self.addEventListener("activate", (event) => {
 
 export default defineConfig({
   root: "apps/web",
-  // Poster creation loads Fabric through a lazy module. Prepare it at startup
-  // so the first poster does not trigger dependency optimization mid-session.
+  // Poster creation and table search load dependencies lazily. Prepare them
+  // at startup to avoid a page reload on first use.
   optimizeDeps: {
-    include: ["fabric"],
+    include: ["fabric", "pinyin-pro"],
   },
   // Packaged Electron apps load index.html via file://, so root-absolute
   // asset URLs resolve to the filesystem root and leave a blank window.
@@ -174,11 +199,13 @@ export default defineConfig({
     }] : []),
     stripLegacyKatexFonts,
     ...(isVosBuild ? [] : [automaticPosterThumbnails()]),
+    pdfjsWasmAssets(),
     tailwindcss(),
     localDevelopmentAuth(),
     publicShareMarkdownDev(),
     developmentServiceWorkerReset,
     react(),
+    collectShellAssets,
     VitePWA({
       registerType: "autoUpdate",
       includeAssets: [],
@@ -214,28 +241,30 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Install-time precache excludes the app shell. The plugin still
-        // injects the web manifest so the app stays installable; other
-        // caches fill on first use.
+        // Precache only fingerprinted assets plus the web manifest. Keep optional editors
+        // and the large workspace dependency tree out of the install path.
         globPatterns: [],
-        globIgnores: ["**/*"],
+        manifestTransforms: [async (entries) => ({
+          manifest: [
+            ...entries,
+            ...Array.from(shellAssets).sort().map(url => ({
+              url,
+              revision: null, // Vite fingerprints each file.
+              size: statSync(new URL("./dist/" + url, import.meta.url)).size,
+            })),
+          ],
+          warnings: [],
+        })],
         cleanupOutdatedCaches: true,
         navigateFallback: null,
         navigationPreload: true,
         runtimeCaching: [
           {
-            urlPattern: ({ request, url }) =>
-              request.mode === "navigate" &&
-              // Share HTML includes the note. Leave it out of the shared navigation cache.
-              !/^\/(?:share|s)\//.test(url.pathname) &&
-              !["/mobile-edit.html", "/note-print.html", "/tiptap-ime-test.html"].includes(url.pathname),
+            urlPattern: isWorkspaceNavigation,
             handler: "NetworkFirst",
             options: {
               cacheName: "edgeever-app-shell",
-              networkTimeoutSeconds: 5,
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
+              cacheableResponse: { statuses: [200] },
             },
           },
           {
@@ -275,12 +304,12 @@ export default defineConfig({
             },
           },
           {
-            urlPattern: ({ url }) => /\/assets\/(?:vendor~pdf-|pdf\.worker\.min-)/.test(url.pathname),
+            urlPattern: ({ url }) => /\/assets\/(?:vendor~pdf-|pdf\.worker\.min-)|\/pdfjs-wasm\/(?:jbig2\.wasm|jbig2_nowasm_fallback\.js)$/.test(url.pathname),
             handler: "CacheFirst",
             options: {
               cacheName: "edgeever-optional-pdf",
               expiration: {
-                maxEntries: 4,
+                maxEntries: 8,
                 maxAgeSeconds: 30 * 24 * 60 * 60,
               },
             },
@@ -376,42 +405,42 @@ export default defineConfig({
             },
             {
               name: "i18n-en-US",
-              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?en-US\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import|structured-table)[\\/])?en-US\.ts$/,
               priority: 41,
             },
             {
               name: "i18n-zh-TW",
-              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?zh-TW\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import|structured-table)[\\/])?zh-TW\.ts$/,
               priority: 41,
             },
             {
               name: "i18n-ja",
-              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?ja\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import|structured-table)[\\/])?ja\.ts$/,
               priority: 41,
             },
             {
               name: "i18n-pl",
-              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?pl\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import|structured-table)[\\/])?pl\.ts$/,
               priority: 41,
             },
             {
               name: "i18n-ru",
-              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?ru\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import|structured-table)[\\/])?ru\.ts$/,
               priority: 41,
             },
             {
               name: "i18n-es",
-              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?es\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import|structured-table)[\\/])?es\.ts$/,
               priority: 41,
             },
             {
               name: "i18n-de",
-              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?de\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import|structured-table)[\\/])?de\.ts$/,
               priority: 41,
             },
             {
               name: "i18n-fr",
-              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?fr\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import|structured-table)[\\/])?fr\.ts$/,
               priority: 41,
             },
             {
@@ -548,6 +577,8 @@ export default defineConfig({
               test: /node_modules[\\/](@radix-ui|cmdk|vaul)[\\/]/,
               priority: 15,
               entriesAware: true,
+              // Avoid a request per tiny shared Radix helper while keeping optional overlays deferred.
+              entriesAwareMergeThreshold: 4 * 1024,
             },
             {
               name: "vendor-ui-utils",

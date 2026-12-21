@@ -35,6 +35,7 @@ import { getAiSlashCommandStart } from "@/lib/editor-shortcuts";
 import { lightMarkdownHighlightStyles } from "@/lib/markdown-source-highlight";
 import { cn } from "@/lib/utils";
 import { editorFontLoadState } from "@/lib/editor-catalog-fonts";
+import { resolveMarkdownClipboardTablePaste } from "@/lib/markdown-text-paste";
 import { getResourceFilesFromDataTransfer } from "./editor-pane-helpers";
 
 type PendingPaste = { from: number; to: number; originalText: string };
@@ -44,7 +45,7 @@ export interface MarkdownSourceEditorRef {
   getSelection: () => { from: number; to: number };
   setSelection: (from: number, to: number) => void;
   replaceDocument: (value: string) => void;
-  replaceSearchMatches: (query: string, replacement: string) => void;
+  replaceSearchMatches: (query: string, replacement: string, options?: { regex?: boolean }) => void;
   focus: () => void;
   insertText: (text: string, from?: number, to?: number) => void;
   sliceText: (from: number, to: number) => string;
@@ -68,6 +69,7 @@ export interface MarkdownSourceEditorProps {
   onReady?: () => void;
   searchQuery?: string;
   searchIndex?: number;
+  searchRegex?: boolean;
 }
 
 export const CODE_MIRROR_THEME_MAP: Record<MarkdownThemeName, Extension> = {
@@ -142,6 +144,7 @@ export const MarkdownSourceEditor = forwardRef<MarkdownSourceEditorRef, Markdown
       onReady,
       searchQuery = "",
       searchIndex = 0,
+      searchRegex = false,
     },
     ref,
   ) => {
@@ -206,10 +209,10 @@ export const MarkdownSourceEditor = forwardRef<MarkdownSourceEditorRef, Markdown
             scrollIntoView: true,
           });
         },
-        replaceSearchMatches: (query: string, replacement: string) => {
+        replaceSearchMatches: (query: string, replacement: string, options?: { regex?: boolean }) => {
           const view = cmRef.current?.view;
           if (!view || view.state.readOnly) return;
-          const changes = getMarkdownReplacementChanges(view.state.doc, query, replacement);
+          const changes = getMarkdownReplacementChanges(view.state.doc, query, replacement, options);
           if (changes.length) view.dispatch({ changes, userEvent: "input.replace", annotations: isolateHistory.of("full") });
         },
         replaceDocument: (value: string) => {
@@ -275,7 +278,7 @@ export const MarkdownSourceEditor = forwardRef<MarkdownSourceEditorRef, Markdown
             if (update.docChanged) this.decorations = this.highlight(update.view);
           }
           highlight(view: EditorView) {
-            return Decoration.set(getMarkdownSearchMatches(view.state.doc, searchQuery).map((match, index) =>
+            return Decoration.set(getMarkdownSearchMatches(view.state.doc, searchQuery, { regex: searchRegex }).map((match, index) =>
               Decoration.mark({ class: index === searchIndex
                 ? "edgeever-search-match edgeever-search-match-active"
                 : "edgeever-search-match" }).range(match.from, match.to)), true);
@@ -294,14 +297,31 @@ export const MarkdownSourceEditor = forwardRef<MarkdownSourceEditorRef, Markdown
           if (update.selectionSet || update.docChanged) onSelectionChangeRef.current?.();
         }),
       ];
-    }, [searchQuery, searchIndex]);
+    }, [searchQuery, searchIndex, searchRegex]);
 
     const handlePasteCapture = useCallback((event: ReactClipboardEvent<HTMLDivElement>) => {
-      if (readOnly || !onPasteFiles) return;
-      const files = getResourceFilesFromDataTransfer(event.clipboardData);
-      if (!files.length) return;
+      if (readOnly) return;
       const view = cmRef.current?.view;
       if (!view) return;
+      const files = getResourceFilesFromDataTransfer(event.clipboardData);
+      const tablePaste = resolveMarkdownClipboardTablePaste(event.clipboardData, files);
+      if (tablePaste?.kind === "plain-text") return;
+      if (tablePaste?.kind === "markdown") {
+        event.preventDefault();
+        event.stopPropagation();
+        const selection = view.state.selection.main;
+        const prefix = selection.from > 0 && view.state.doc.sliceString(selection.from - 1, selection.from) !== "\n"
+          ? "\n"
+          : "";
+        const inserted = `${prefix}${tablePaste.markdown}`;
+        view.dispatch({
+          changes: { from: selection.from, to: selection.to, insert: inserted },
+          selection: { anchor: selection.from + inserted.length },
+          scrollIntoView: true,
+        });
+        return;
+      }
+      if (!onPasteFiles || !files.length) return;
       event.preventDefault();
       event.stopPropagation();
       const selection = view.state.selection.main;

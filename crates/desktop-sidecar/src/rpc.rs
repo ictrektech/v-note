@@ -13,7 +13,7 @@ use crate::catalog::{
 use crate::database::{backup_database, list_backups, restore_database};
 use crate::memo::{
     cache_memo_revision, create_memo, delete_memo, delete_memos, empty_trash, list_memo_revisions,
-    list_memos, memo_value, merge_memos, move_memos, pin_memos, restore_memo,
+    list_memos, list_todo_memos, memo_value, merge_memos, move_memos, pin_memos, restore_memo,
     restore_memo_revision, update_memo,
 };
 use crate::sync::{
@@ -137,6 +137,18 @@ pub(crate) fn handle(
         "memo.pinBatch" => pin_memos(database, &request.params),
         "memo.merge" => merge_memos(database, &request.params),
         "memo.list" => list_memos(database, &request.params),
+        "memo.listTodoMemos" => list_todo_memos(database),
+        "memo.rowPage" => {
+            let table = string_param(&request.params, "tableId")?;
+            let record = string_param(&request.params, "recordId")?;
+            database.query_row(
+                "SELECT (SELECT id FROM memos WHERE row_table_id = ?1 AND row_record_id = ?2),
+                 EXISTS(SELECT 1 FROM _edgeever_sidecar_outbox WHERE entity_id = ?1),
+                 (SELECT coalesce(max(id),0) FROM mobile_sync_changes)",
+                rusqlite::params![table, record],
+                |row| Ok(json!({"id": row.get::<_, Option<String>>(0)?, "pending": row.get::<_, bool>(1)?, "observedChange": row.get::<_, i64>(2)?})),
+            ).map_err(|e| e.to_string())
+        }
         "memo.get" => {
             let memo_id = string_param(&request.params, "memoId")?;
             memo_value(

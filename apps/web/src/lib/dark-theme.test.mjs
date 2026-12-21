@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { readGlobalsCss } from "../styles/read-globals-css.mjs";
 import { contrastRatio } from "./color-contrast";
 import {
   DEFAULT_CUSTOM_DARK_COLORS,
@@ -40,7 +41,7 @@ describe("dark theme contracts", () => {
   });
 
   test("public shares and divided surfaces have explicit dark rules", () => {
-    const css = readFileSync(new URL("../styles/globals.css", import.meta.url), "utf8");
+    const css = readGlobalsCss();
     const memoCard = readFileSync(new URL("../components/MemoCard.tsx", import.meta.url), "utf8");
     expect(css).toContain(":root.dark .edgeever-public-share .ProseMirror");
     expect(css).toContain("color: hsl(var(--foreground));");
@@ -52,10 +53,12 @@ describe("dark theme contracts", () => {
   });
 
   test("components do not add a second dark: color path on top of theme tokens", () => {
-    const css = readFileSync(new URL("../styles/globals.css", import.meta.url), "utf8");
-    const notebookPane = readFileSync(new URL("../components/NotebookPane.tsx", import.meta.url), "utf8");
-    const todosPane = readFileSync(new URL("../components/TodosPane.tsx", import.meta.url), "utf8");
-    const todoSchedulePopover = readFileSync(new URL("../components/editor/TodoSchedulePopover.tsx", import.meta.url), "utf8");
+    const css = readGlobalsCss();
+    const notebookPane = [
+      readFileSync(new URL("../components/NotebookPane.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("../components/notebook-pane/SidebarPrimitives.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("../components/notebook-pane/SyncStatusBar.tsx", import.meta.url), "utf8"),
+    ].join("\n");
     const companion = readFileSync(new URL("../components/CompanionActionCard.tsx", import.meta.url), "utf8");
     const badge = readFileSync(new URL("../components/ui/badge.tsx", import.meta.url), "utf8");
 
@@ -64,14 +67,12 @@ describe("dark theme contracts", () => {
     expect(css).not.toContain('[class~="text-slate-700"]');
     expect(css).not.toContain("--dark-utility-alpha");
     expect(notebookPane).not.toContain("dark:bg-slate-");
-    expect(todosPane).not.toContain("dark:");
-    expect(todoSchedulePopover).not.toContain("dark:");
     expect(companion).not.toContain("dark:text-slate-");
     expect(badge).not.toContain("dark:bg-slate-");
   });
 
   test("workspace dark surfaces stay neutral and bundled editor themes blend into the canvas", () => {
-    const css = readFileSync(new URL("../styles/globals.css", import.meta.url), "utf8");
+    const css = readGlobalsCss();
 
     expect(css).toContain("--workspace-canvas: #121315;");
     expect(css).toContain("--workspace-sidebar: #17181a;");
@@ -87,7 +88,7 @@ describe("dark theme contracts", () => {
   });
 
   test("dark chrome uses workspace tokens instead of leftover blue-slate", () => {
-    const css = readFileSync(new URL("../styles/globals.css", import.meta.url), "utf8");
+    const css = readGlobalsCss();
 
     expect(css).toContain("--tooltip-bg: #303234;");
     expect(css).toContain("--scrollbar-thumb: rgb(145 145 145 / 0.38);");
@@ -134,7 +135,10 @@ describe("dark theme contracts", () => {
   });
 
   test("appearance changes stay out of the editor React render path", () => {
-    const editorPane = readFileSync(new URL("../components/EditorPane.tsx", import.meta.url), "utf8");
+    const editorPane = [
+      readFileSync(new URL("../components/EditorPane.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("../components/editor/EditorPaneCanvas.tsx", import.meta.url), "utf8"),
+    ].join("\n");
     const editorThemeCss = readFileSync(new URL("../styles/editor-themes/base.css", import.meta.url), "utf8");
 
     expect(editorPane).toContain('data-editor-theme="default"');

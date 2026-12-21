@@ -378,6 +378,31 @@ describe("pending resource upload requests", () => {
     expect((await put(fetchApp, ticket, PNG)).status).toBe(401);
   });
 
+  test("rejects a pending upload when the token's workspace user is disabled before commit", async () => {
+    const { sqlite, fetchApp, issue, count } = await createInstance();
+    sqlite.query("INSERT INTO users (id, username, password_hash, display_name, is_disabled) VALUES ('usr_member', 'member', 'scrypt$x', 'Member', 0)").run();
+    sqlite.query("INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_default', 'usr_member', 'owner')").run();
+    const ticket = await issue();
+    const body = pausedBody(PNG);
+    const pending = fetchApp(ticket.uploadUrl, {
+      method: "PUT",
+      headers: { ...ticket.headers, "Content-Length": String(PNG.byteLength) },
+      body: body.stream,
+      duplex: "half",
+    });
+    await Bun.sleep(20);
+    sqlite.query("UPDATE users SET is_disabled = 1 WHERE id = 'usr_member'").run();
+    body.release();
+    const response = await pending;
+    expect(response.status).toBe(401);
+    expect(count("SELECT COUNT(*) AS count FROM pending_resources WHERE state = 'uploaded'")).toBe(0);
+
+    // Re-enabling the user restores the existing token for subsequent uploads.
+    sqlite.query("UPDATE users SET is_disabled = 0 WHERE id = 'usr_member'").run();
+    const nextTicket = await issue();
+    expect((await put(fetchApp, nextTicket, PNG)).status).toBe(201);
+  });
+
   test("a lost commit response is recovered from the row and a replay returns the same resource", async () => {
     const { fetchApp, issue, count, faults, useFaultyDb } = await createInstance();
     const ticket = await issue();
@@ -548,5 +573,42 @@ describe("pending resource upload requests", () => {
     } finally {
       server.stop(true);
     }
+  });
+
+  test("upgrades http uploadUrl to https when behind an HTTPS reverse proxy without trusting forwarded hosts", async () => {
+    const { fetchApp } = await createInstance();
+    const callAt = async (url, extraHeaders = {}) => {
+      const response = await fetchApp(url, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${MCP_TOKEN}`,
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+          ...extraHeaders,
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 99,
+          method: "tools/call",
+          params: {
+            name: "create_resource_upload_url",
+            arguments: { kind: "image", mimeType: "image/png", byteSize: PNG.byteLength, filename: "pixel.png" },
+          },
+        }),
+      });
+      expect(response.status).toBe(200);
+      return (await response.json()).result.structuredContent;
+    };
+
+    const viaXfp = await callAt("http://notes.example.com/mcp", { "X-Forwarded-Proto": "https" });
+    expect(viaXfp.uploadUrl).toBe("https://notes.example.com/api/public/resource-uploads");
+
+    const viaForwarded = await callAt("http://notes.example.com/mcp", {
+      Forwarded: 'for=203.0.113.1;proto=https;host="evil.example.com"',
+    });
+    expect(viaForwarded.uploadUrl).toBe("https://notes.example.com/api/public/resource-uploads");
+
+    const neverDowngrade = await callAt("https://notes.example.com/mcp", { "X-Forwarded-Proto": "http" });
+    expect(neverDowngrade.uploadUrl).toBe("https://notes.example.com/api/public/resource-uploads");
   });
 });

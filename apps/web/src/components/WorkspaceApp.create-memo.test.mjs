@@ -2,9 +2,21 @@ import { describe, expect, test } from "bun:test";
 import { MutationObserver, QueryClient, onlineManager } from "@tanstack/react-query";
 import { readFileSync } from "node:fs";
 
-const workspaceSource = readFileSync(new URL("./WorkspaceApp.tsx", import.meta.url), "utf8");
-const notebookPaneSource = readFileSync(new URL("./NotebookPane.tsx", import.meta.url), "utf8");
-const editorSource = readFileSync(new URL("./EditorPane.tsx", import.meta.url), "utf8");
+const workspaceSource = [
+  readFileSync(new URL("./WorkspaceApp.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("../hooks/useWorkspaceQueries.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("../hooks/useWorkspaceMutations.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("../hooks/useWorkspaceRuntimeEffects.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./workspace/WorkspaceSidebarAndList.tsx", import.meta.url), "utf8"),
+].join("\n");
+const notebookListOptions = workspaceSource.match(/const notebooksQueryOptions = \{([\s\S]*?)\};/)?.[1];
+const notebookListNetworkMode = notebookListOptions?.match(/networkMode:\s*"([^"]+)"/)?.[1];
+const editorSource = [
+  readFileSync(new URL("./EditorPane.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./editor/useEditorTiptapInstance.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./editor/useEditorPersistence.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./editor/useEditorHydration.ts", import.meta.url), "utf8"),
+].join("\n");
 const searchControllerSource = readFileSync(new URL("./editor/useEditorNoteSearchController.ts", import.meta.url), "utf8");
 const queuedSyncSource = readFileSync(new URL("../hooks/useWorkspaceQueuedSync.ts", import.meta.url), "utf8");
 const desktopSyncSource = readFileSync(new URL("../lib/desktop-sync.ts", import.meta.url), "utf8");
@@ -18,9 +30,8 @@ test("publishes the selected template ID when standalone mobile Web creates a no
 describe("desktop create-note wiring", () => {
   test("creates a notebook offline once and refreshes the local notebook list", async () => {
     const createOptions = workspaceSource.match(/const createNotebookMutation = useMutation\(\{([\s\S]*?)onSuccess:/)?.[1];
-    const listOptions = notebookPaneSource.match(/const notebooksQuery = useQuery\(\{([\s\S]*?)\}\);/)?.[1];
     const mutationNetworkMode = createOptions?.match(/networkMode: "([^"]+)"/)?.[1];
-    const queryNetworkMode = listOptions?.match(/networkMode: "([^"]+)"/)?.[1];
+    expect(notebookListNetworkMode).toBe("offlineFirst");
     const client = new QueryClient();
     const queryKey = ["notebooks"];
     const notebooks = [{ id: "parent" }];
@@ -35,7 +46,7 @@ describe("desktop create-note wiring", () => {
       },
       onSuccess: () => client.fetchQuery({
         queryKey,
-        networkMode: queryNetworkMode,
+        networkMode: notebookListNetworkMode,
         queryFn: () => ({ notebooks: [...notebooks] }),
       }),
     });
@@ -64,9 +75,21 @@ describe("desktop create-note wiring", () => {
     expect(workspaceSource).toContain("createMemoInFlightRef.current = false");
   });
 
-  test("remaps the memo list when a local create id becomes the durable id", () => {
+  test("remaps the memo list and active selection immediately when a local create id becomes the durable id", () => {
     expect(queuedSyncSource).toContain("remapMemoIdsInLists(queryClient, memoIdMappings)");
     expect(queuedSyncSource).toContain("MEMO_ID_REMAPPED_EVENT");
+    expect(queuedSyncSource).toContain("if (mappings instanceof Map) applyWorkspaceMemoIdMappings(mappings);");
+    expect(queuedSyncSource).toContain("if (result.paused) return;");
+    expect(editorSource).toContain("updateEditorMemoFieldsForRenderedMemo(");
+  });
+
+  test("shows a content-area overlay while a WeChat chat import is pending or running", () => {
+    const rightPaneSource = readFileSync(new URL("./workspace/WorkspaceRightPane.tsx", import.meta.url), "utf8");
+    const combinedWorkspaceSource = `${workspaceSource}\n${rightPaneSource}`;
+    expect(combinedWorkspaceSource).toContain('data-testid="wechat-import-overlay"');
+    expect(combinedWorkspaceSource).toContain("wechatImportOverlayActive");
+    expect(combinedWorkspaceSource).toContain('t("memoList.importWeChatInProgress")');
+    expect(combinedWorkspaceSource).toContain('t("memoList.importWeChatInProgressHint")');
   });
 
   test("remaps a newly selected notebook before creating notes in it", () => {
@@ -93,7 +116,7 @@ describe("desktop create-note wiring", () => {
 
   test("prefetches memo detail when a list card is pressed", () => {
     expect(workspaceSource).toContain("prefetchMemoDetail");
-    expect(workspaceSource).toContain("onPrefetchMemo={prefetchMemoDetail}");
+    expect(workspaceSource).toContain("onPrefetchMemo={queries.prefetchMemoDetail}");
     expect(workspaceSource).toContain("queryClient.prefetchQuery");
   });
 
@@ -104,7 +127,7 @@ describe("desktop create-note wiring", () => {
   test("restores the last desktop memo after a renderer hibernate reload", () => {
     expect(workspaceSource).toContain("readDesktopWorkspaceRestoreState");
     expect(workspaceSource).toContain("writeDesktopWorkspaceRestoreState");
-    expect(workspaceSource).toContain("useWorkspaceSelection(desktopWorkspaceRestore)");
+    expect(workspaceSource).toContain("useWorkspaceSelection(initialSelection)");
     expect(editorSource).toContain("onHibernatePrepare");
   });
 
@@ -117,11 +140,9 @@ describe("desktop create-note wiring", () => {
   test("trashes a notebook tree and saves an open draft offline once without pausing for reconnect", async () => {
     const deleteOptions = workspaceSource.match(/const deleteNotebookMutation = useMutation\(\{([\s\S]*?)onSuccess:/)?.[1];
     const saveOptions = editorSource.match(/const saveMutation = useMutation\(\{([\s\S]*?)onMutate:/)?.[1];
-    const notebooksListOptions = notebookPaneSource.match(/const notebooksQuery = useQuery\(\{([\s\S]*?)\}\);/)?.[1];
     const memosListOptions = workspaceSource.match(/const memosQuery = useInfiniteQuery\(\{([\s\S]*?)initialPageParam:/)?.[1];
     const deleteNetworkMode = deleteOptions?.match(/networkMode:\s*"([^"]+)"/)?.[1];
     const saveNetworkMode = saveOptions?.match(/networkMode:\s*"([^"]+)"/)?.[1];
-    const notebooksQueryMode = notebooksListOptions?.match(/networkMode:\s*"([^"]+)"/)?.[1];
     const memosQueryMode =
       memosListOptions?.match(/networkMode:\s*"([^"]+)"/)?.[1]
       ?? memosListOptions?.match(/networkMode:\s*memoView === "shared"\s*\?\s*"online"\s*:\s*"([^"]+)"/)?.[1];
@@ -129,6 +150,7 @@ describe("desktop create-note wiring", () => {
     expect(deleteNetworkMode).toBe("always");
     expect(saveNetworkMode).toBe("always");
     expect(memosQueryMode).toBe("offlineFirst");
+    expect(notebookListNetworkMode).toBe("offlineFirst");
 
     const client = new QueryClient();
     const notebooksKey = ["notebooks"];
@@ -162,7 +184,7 @@ describe("desktop create-note wiring", () => {
         await Promise.all([
           client.fetchQuery({
             queryKey: notebooksKey,
-            networkMode: notebooksQueryMode,
+            networkMode: notebookListNetworkMode,
             queryFn: () => ({ notebooks: [...notebooks] }),
           }),
           client.fetchQuery({

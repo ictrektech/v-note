@@ -47,6 +47,7 @@ import {
 import {
   DEFAULT_SHORTCUT_SETTINGS,
   DESKTOP_FOCUS_MODE_STORAGE_KEY,
+  DESKTOP_FOCUS_WIDTH_STORAGE_KEY,
   DESKTOP_READING_PROTECTION_STORAGE_KEY,
   NOTEBOOK_SIDEBAR_COLLAPSED_STORAGE_KEY,
   NOTEBOOK_SIDEBAR_WIDTH_STORAGE_KEY,
@@ -87,6 +88,7 @@ import {
   readNotebookSectionCollapsedPreference,
   readNotebookTreeCollapsedIdsPreference,
   readDesktopFocusModePreference,
+  readDesktopFocusWidthPreference,
   readDesktopReadingProtectionPreference,
   readNotebookSidebarCollapsedPreference,
   readNotebookSidebarWidthPreference,
@@ -101,6 +103,7 @@ import {
   writeNotebookSectionCollapsedPreference,
   writeNotebookTreeCollapsedIdsPreference,
   writeDesktopFocusModePreference,
+  writeDesktopFocusWidthPreference,
   writeDesktopReadingProtectionPreference,
   writeNotebookSidebarCollapsedPreference,
   writeNotebookSidebarWidthPreference,
@@ -190,6 +193,43 @@ describe("desktop focus mode preference", () => {
 
     expect(readDesktopFocusModePreference()).toBe(false);
     expect(() => writeDesktopFocusModePreference(true)).not.toThrow();
+  });
+});
+
+describe("desktop focus width preference", () => {
+  test("defaults to standard and normalizes valid or invalid stored values", () => {
+    const values = installLocalStorage();
+    expect(readDesktopFocusWidthPreference()).toBe("standard");
+
+    values.set(DESKTOP_FOCUS_WIDTH_STORAGE_KEY, "wide");
+    expect(readDesktopFocusWidthPreference()).toBe("wide");
+
+    values.set(DESKTOP_FOCUS_WIDTH_STORAGE_KEY, "full");
+    expect(readDesktopFocusWidthPreference()).toBe("full");
+
+    values.set(DESKTOP_FOCUS_WIDTH_STORAGE_KEY, "unknown");
+    expect(readDesktopFocusWidthPreference()).toBe("standard");
+  });
+
+  test("persists selected presets and falls back when storage throws", () => {
+    const values = installLocalStorage();
+    writeDesktopFocusWidthPreference("wide");
+    expect(values.get(DESKTOP_FOCUS_WIDTH_STORAGE_KEY)).toBe("wide");
+    writeDesktopFocusWidthPreference("full");
+    expect(values.get(DESKTOP_FOCUS_WIDTH_STORAGE_KEY)).toBe("full");
+
+    globalThis.window = {
+      localStorage: {
+        getItem: () => {
+          throw new Error("blocked");
+        },
+        setItem: () => {
+          throw new Error("blocked");
+        },
+      },
+    };
+    expect(readDesktopFocusWidthPreference()).toBe("standard");
+    expect(() => writeDesktopFocusWidthPreference("wide")).not.toThrow();
   });
 });
 
@@ -893,7 +933,11 @@ describe("workspace shortcut preferences", () => {
     expect(canToggleNotebookSidebar({ isDesktop: false, focusModeActive: false })).toBe(false);
     expect(canToggleNotebookSidebar({ isDesktop: false, focusModeActive: true })).toBe(false);
     // The workspace checks the same flag that hides the sidebar in its layout.
-    const workspaceSource = readFileSync(new URL("../components/WorkspaceApp.tsx", import.meta.url), "utf8");
+    const workspaceSource = [
+      readFileSync(new URL("../components/WorkspaceApp.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("../components/workspace/WorkspaceEditorSurface.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("../hooks/useWorkspaceShortcutsAndBack.ts", import.meta.url), "utf8"),
+    ].join("\n");
     expect(workspaceSource).toContain("canToggleNotebookSidebar({ isDesktop, focusModeActive: desktopFocusModeActive })");
   });
 
@@ -996,9 +1040,17 @@ describe("workspace shortcut preferences", () => {
   });
 
   test("routes the focus shortcuts to the note editor in both windows", () => {
-    const workspaceSource = readFileSync(new URL("../components/WorkspaceApp.tsx", import.meta.url), "utf8");
+    const workspaceSource = [
+      readFileSync(new URL("../components/WorkspaceApp.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("../components/workspace/WorkspaceEditorSurface.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("../hooks/useWorkspaceShortcutsAndBack.ts", import.meta.url), "utf8"),
+    ].join("\n");
     const noteWindowSource = readFileSync(new URL("../components/NoteWindowApp.tsx", import.meta.url), "utf8");
-    const editorSource = readFileSync(new URL("../components/EditorPane.tsx", import.meta.url), "utf8");
+    const editorSource = [
+      readFileSync(new URL("../components/EditorPane.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("../components/editor/EditorPaneHeader.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("../components/editor/useEditorShortcutTokens.ts", import.meta.url), "utf8"),
+    ].join("\n");
     expect(workspaceSource).toContain("titleFocusToken={noteTitleFocusToken}");
     expect(workspaceSource).toContain("bodyFocusToken={noteBodyFocusToken}");
     expect(noteWindowSource).toContain("titleFocusToken={tokens.title}");

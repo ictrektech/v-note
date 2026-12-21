@@ -1,38 +1,60 @@
-import type { KeyboardEvent, RefObject } from "react";
-import { ChevronLeft, ChevronRight, ReplaceAll, Search, X } from "lucide-react";
+import { useEffect, type KeyboardEvent, type RefObject } from "react";
+import { ChevronLeft, ChevronRight, Regex, ReplaceAll, Search, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { IconTooltip } from "@/components/editor/EditorPaneChrome";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 export const EditorNoteSearchBar = ({
   inputRef,
+  focusRequestToken = 0,
   query,
   replacement,
   replaceOpen,
   readOnly,
+  regexEnabled = false,
+  regexInvalid = false,
   matchCount,
   matchLabel,
   onQueryChange,
   onReplacementChange,
+  onToggleRegex,
   onMoveMatch,
   onReplaceAll,
   onClose,
 }: {
   inputRef: RefObject<HTMLInputElement | null>;
+  focusRequestToken?: number;
   query: string;
   replacement: string;
   replaceOpen: boolean;
   readOnly: boolean;
+  regexEnabled?: boolean;
+  regexInvalid?: boolean;
   matchCount: number;
   matchLabel: string;
   onQueryChange: (query: string) => void;
   onReplacementChange: (replacement: string) => void;
+  onToggleRegex?: () => void;
   onMoveMatch: (direction: -1 | 1) => void;
   onReplaceAll: () => void;
   onClose: () => void;
 }) => {
   const { t } = useTranslation();
+
+  useEffect(() => {
+    if (!focusRequestToken) return;
+    const focusInput = () => {
+      const input = inputRef.current;
+      if (!input) return;
+      input.focus();
+      input.select();
+    };
+    focusInput();
+    const frame = window.requestAnimationFrame(focusInput);
+    return () => window.cancelAnimationFrame(frame);
+  }, [focusRequestToken, inputRef]);
   const handleEscape = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Escape") return false;
     event.preventDefault();
@@ -46,7 +68,11 @@ export const EditorNoteSearchBar = ({
       <Input
         ref={inputRef}
         value={query}
-        className="h-8 min-w-[12rem] flex-1"
+        className={cn(
+          "h-8 min-w-[12rem] flex-1",
+          regexEnabled && regexInvalid && "border-rose-400 focus-visible:ring-rose-400",
+        )}
+        aria-invalid={regexEnabled && regexInvalid ? true : undefined}
         placeholder={t("editor.searchPlaceholder")}
         onChange={(event) => onQueryChange(event.target.value)}
         onKeyDown={(event) => {
@@ -57,6 +83,20 @@ export const EditorNoteSearchBar = ({
           }
         }}
       />
+      {onToggleRegex ? (
+        <IconTooltip label={t("editor.searchRegex")}>
+          <Button
+            size="icon"
+            variant={regexEnabled ? "soft" : "ghost"}
+            type="button"
+            aria-label={t("editor.searchRegex")}
+            aria-pressed={regexEnabled}
+            onClick={onToggleRegex}
+          >
+            <Regex className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </IconTooltip>
+      ) : null}
       {replaceOpen ? (
         <Input
           value={replacement}
