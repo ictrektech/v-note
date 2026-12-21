@@ -130,15 +130,15 @@ jobs:
           cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
           ## 主要更新
 
-          - 同步上游 EdgeEver `v2.37.0` 至 `v2.49.0` 更新：新增外部连接器（Notion、飞书文档、IMAP 邮箱）双向定时同步与 MCP 连接器工具、CSV/XLSX 导入多维表格、中文分词搜索与多端分片断点上传。
-          - 新增待办截止时间与本地提醒、两步式 AI 模型服务配置向导、多表格与 Mermaid 懒渲染性能优化、笔记本排序记忆与自然编号排序。
-          - 继续保留 VOS 统一登录、HybRAG 集成、Office/PDF 文档导入及禁用匿名公开分享/图片发布的边界。
+          - 同步上游 EdgeEver `v2.50.0` 至 `v2.69.0` 更新：支持 Word 文档导入为可编辑笔记、多维表格单元格合并/拆分、拼音快捷搜索与高亮、独立行笔记、字段历史与计算函数，以及可折叠代码块与自定义侧边栏顺序显隐。
+          - 支持按账号在“全部笔记”中隐藏指定笔记本、AI 模型服务自定义请求头，以及 MCP `open_table_row_memo` / `get_table_records` 返回 `rowMemoId`；上游已移除内置待办与内置工作台，改由插件 API 与工作区面板承接。
+          - 新增 9 个数据库迁移（`0115`–`0123`），升级时自动执行；继续保留 VOS 统一登录、HybRAG 集成、Office/PDF 文档导入及禁用匿名公开分享/图片发布的边界。
 
           ## Key Changes
 
-          - Sync upstream EdgeEver `v2.37.0` through `v2.49.0`: add external connectors (Notion, Feishu Docs, IMAP email) with scheduled bidirectional sync and MCP connector tools, CSV/XLSX import into multidimensional tables, Chinese-segmented search, and resumable multipart uploads.
-          - Add task due times and local reminders, a two-step AI model service wizard, multi-table and Mermaid lazy-render performance improvements, and per-notebook sort memory with natural numbered title sorting.
-          - Preserve VOS single sign-on, HybRAG integration, Office/PDF document import, and disabled anonymous public sharing/image publication.
+          - Sync upstream EdgeEver `v2.50.0` through `v2.69.0`: add Word document import as editable notes, multidimensional table cell merge/split, pinyin quick search with highlighting, row note pages, property history and functions, collapsible code blocks, and customizable sidebar order/visibility.
+          - Add per-account hidden notebooks in All notes, custom headers for AI providers, and MCP `open_table_row_memo` with `rowMemoId` in `get_table_records`; upstream removed built-in todos and the built-in workbench in favor of plugin APIs and workspace panels.
+          - Include 9 database migrations (`0115`–`0123`) applied automatically on upgrade, while preserving VOS single sign-on, HybRAG integration, Office/PDF document import, and disabled anonymous public sharing/image publication.
           NOTES
       - name: Connect App Store
         env:
